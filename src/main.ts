@@ -3,12 +3,14 @@ import './styles.css';
 import { Renderer } from './core/renderer';
 import { Loop } from './core/loop';
 import { CameraRig } from './core/CameraRig';
+import { bindViewKeys } from './core/viewNav';
 import { SettingsMenu } from './ui/settingsMenu';
 import { STATION_Y, World } from './world/World';
 import { settings } from './settings/settings';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLDivElement;
+const bootSub = document.querySelector('#boot .boot__sub') as HTMLElement | null;
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 
@@ -19,7 +21,11 @@ const renderer = new Renderer(canvas, scene, camera);
 renderer.setSize(window.innerWidth, window.innerHeight);
 window.addEventListener('resize', () => renderer.setSize(window.innerWidth, window.innerHeight));
 
-const world = new World(scene, { wall: !params.has('nowall') });
+const world = new World(scene, {
+  onProgress: (p) => {
+    if (bootSub) bootSub.textContent = `warming up the receiver… ${Math.round(p * 100)}%`;
+  },
+});
 world.sky.bake(renderer.gl);
 const syncPixelRatio = () => world.setPixelRatio(renderer.gl.getPixelRatio());
 syncPixelRatio();
@@ -28,20 +34,7 @@ settings.subscribe(syncPixelRatio);
 if (params.has('time')) world.sky.timeOverride = new Date(params.get('time')!);
 
 const rig = new CameraRig(camera);
-rig.add({
-  name: 'window',
-  position: new THREE.Vector3(0, STATION_Y + 1.45, 0.6),
-  target: new THREE.Vector3(0, STATION_Y + 2.05, -4),
-  fov: 58,
-});
-rig.add({
-  name: 'sky',
-  position: new THREE.Vector3(0, STATION_Y + 1.3, -1.2),
-  target: new THREE.Vector3(-0.4, STATION_Y + 3.4, -4),
-  fov: 62,
-  yawRange: 0.2,
-});
-rig.jump(params.get('view') ?? 'window');
+const FOV: Record<string, number> = { desk: 52, window: 60, notebook: 42, corkboard: 50, roof: 62 };
 
 const menu = new SettingsMenu(ui);
 let paused = false;
@@ -51,7 +44,7 @@ menu.onToggle = (open) => {
   document.body.classList.toggle('is-paused', open);
 };
 
-// Scripted sky event triggers for testing: ?event=storm|shower|comet|eclipse|transit
+// Scripted sky event triggers for testing: ?event=storm|shower|comet|eclipse|transit|cloudy
 const ev = params.get('event');
 if (ev === 'storm') world.sky.setAurora(2.2, 2);
 if (ev === 'shower') world.sky.startMeteorShower(120, 60);
@@ -63,6 +56,8 @@ if (ev === 'noaurora') world.sky.setAurora(0, 0.1);
 
 const fpsEl = document.createElement('div');
 fpsEl.className = 'ls-fps';
+let loopT = 0;
+let simT = 0;
 if (debug) {
   ui.appendChild(fpsEl);
   /** Synchronous GPU benchmark: average ms per full frame (FPS lies in unfocused windows). */
@@ -77,7 +72,6 @@ if (debug) {
     return +((performance.now() - t0) / frames).toFixed(2);
   };
   /** Advance simulation time manually (browsers throttle unfocused windows to ~1 fps). */
-  let simT = 0;
   const step = (seconds: number, dt = 1 / 30) => {
     for (let s = 0; s < seconds; s += dt) {
       simT += dt;
@@ -90,18 +84,37 @@ if (debug) {
 }
 
 const loop = new Loop();
-let loopT = 0;
 loop.add((dt, t) => {
   loopT = t;
   if (!paused) {
-    world.update(dt, t);
+    world.update(dt, t + simT);
     rig.update(dt);
   }
   renderer.render(dt);
-  if (debug) fpsEl.textContent = `${loop.fps} fps`;
+  if (debug) fpsEl.textContent = `${loop.fps} fps · ${rig.name ?? ''}`;
 });
-loop.start();
 
-requestAnimationFrame(() =>
-  requestAnimationFrame(() => document.getElementById('boot')?.classList.add('is-done')),
-);
+world.ready
+  .then(() => {
+    const offset = new THREE.Vector3(0, STATION_Y, 0);
+    for (const vp of world.stationModel.viewpoints) {
+      rig.add({
+        name: vp.name,
+        position: vp.position.clone().add(offset),
+        target: vp.target.clone().add(offset),
+        fov: FOV[vp.name] ?? 55,
+        yawRange: vp.name === 'window' ? 0.22 : 0.14,
+        pitchRange: vp.name === 'window' ? 0.14 : 0.09,
+      });
+    }
+    rig.jump(params.get('view') ?? 'desk');
+    bindViewKeys(rig, () => paused);
+    loop.start();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => document.getElementById('boot')?.classList.add('is-done')),
+    );
+  })
+  .catch((err) => {
+    console.error(err);
+    if (bootSub) bootSub.textContent = 'the receiver failed to start — please reload';
+  });

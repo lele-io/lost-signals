@@ -7,3 +7,7 @@ dist/
 art/generated/*.tmp
 *.blend1
 .playwright-mcp/
+
+# Blender working files (sources are re-creatable from tools/blender + CREDITS.md)
+art/blender/*.blend
+art/blender/*.blend1

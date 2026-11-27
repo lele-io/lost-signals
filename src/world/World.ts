@@ -4,7 +4,7 @@ import { atmosphere } from './atmosphere';
 import { createTerrain } from './landscape/Terrain';
 import { createTrees } from './landscape/Trees';
 import { createCloudBanks, createLake, createTownLights } from './landscape/Valley';
-import { createWindowPlaceholder } from './WindowPlaceholder';
+import { Station } from './Station';
 import { settings, type Quality } from '../settings/settings';
 
 /** Height of the observatory room floor above the summit (it is the station's upper floor). */
@@ -19,9 +19,11 @@ export class World {
   /** Room-space group: everything inside the observatory, offset to STATION_Y. */
   readonly station = new THREE.Group();
   readonly moonLight: THREE.DirectionalLight;
-  readonly lamp: THREE.PointLight;
+  readonly stationModel = new Station();
+  /** Resolves when the station model has loaded. */
+  readonly ready: Promise<void>;
 
-  constructor(readonly scene: THREE.Scene, opts: { wall?: boolean } = {}) {
+  constructor(readonly scene: THREE.Scene, opts: { onProgress?: (p: number) => void } = {}) {
     this.quality = settings.get().quality;
     this.sky = new Sky(this.quality);
     scene.add(this.sky.group);
@@ -32,22 +34,23 @@ export class World {
     this.station.name = 'Station';
     this.station.position.y = STATION_Y;
     scene.add(this.station);
-    if (opts.wall !== false) this.station.add(createWindowPlaceholder());
 
-    // Cool moonlight through the window.
-    this.moonLight = new THREE.DirectionalLight('#8fa6e8', 1.1);
-    this.moonLight.position.copy(atmosphere.uMoonDir.value).multiplyScalar(10);
-    this.moonLight.target.position.set(0, 0, 0);
+    // Cool moonlight through the window; casts the mullion shadows across the room.
+    this.moonLight = new THREE.DirectionalLight('#8fa6e8', 1.6);
+    this.moonLight.position.copy(atmosphere.uMoonDir.value).multiplyScalar(12).add(new THREE.Vector3(0, STATION_Y, 0));
+    this.moonLight.target.position.set(0, STATION_Y, 0);
+    this.moonLight.castShadow = true;
+    this.moonLight.shadow.mapSize.set(2048, 2048);
+    const sc = this.moonLight.shadow.camera;
+    sc.left = -4; sc.right = 4; sc.top = 4; sc.bottom = -4; sc.near = 1; sc.far = 30;
+    this.moonLight.shadow.bias = -0.0008;
     scene.add(this.moonLight, this.moonLight.target);
+    scene.add(new THREE.HemisphereLight('#5a4c9c', '#2a1a2a', 1.0));
 
-    // Warm desk lamp (key light), behind and left of the viewer.
-    this.lamp = new THREE.PointLight('#FFB066', 7, 10, 1.6);
-    this.lamp.position.set(-1.1, 1.75, 0.2);
-    this.lamp.castShadow = true;
-    this.lamp.shadow.mapSize.set(1024, 1024);
-    this.lamp.shadow.bias = -0.002;
-    this.station.add(this.lamp);
-    scene.add(new THREE.HemisphereLight('#3C3489', '#141826', 0.45));
+    const url = `${import.meta.env.BASE_URL}models/station.glb`;
+    this.ready = this.stationModel.load(url, opts.onProgress).then(() => {
+      this.station.add(this.stationModel.root);
+    });
 
     settings.subscribe((s) => {
       if (s.quality !== this.quality) {
@@ -83,7 +86,6 @@ export class World {
   update(dt: number, t: number) {
     atmosphere.uTime.value = t;
     this.sky.update(dt, t);
-    // the lamp breathes very slightly, like a warm filament
-    this.lamp.intensity = 7 + Math.sin(t * 2.3) * 0.06 + Math.sin(t * 7.1) * 0.04;
+    this.stationModel.update(t);
   }
 }

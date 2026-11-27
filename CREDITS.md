@@ -1,7 +1,38 @@
 # Credits
 
 Third-party assets used in Lost Signals. Every entry lists name, author, license and source URL.
+All models were re-materialed with the game's shared toon shader and palette; modifications are noted.
 
-| Asset | Author | License | URL |
-|-------|--------|---------|-----|
-| IBM Plex Mono, Caveat, Cormorant Garamond (fonts, via Google Fonts) | IBM / Impallari Type / Christian Thalmann | SIL OFL 1.1 | https://fonts.google.com |
+## 3D models (Sketchfab)
+
+| Asset | Author | License | URL | Notes |
+|-------|--------|---------|-----|-------|
+| Old Wooden Desk | Aleeckhart | CC BY 4.0 | https://sketchfab.com/3d-models/19ee1bf8f7b944e486735a00ab172a63 | rescaled |
+| Stylized Wood Chair | Pasindu.Anjana | CC BY 4.0 | https://sketchfab.com/3d-models/20c87aa516f3449db342291a8f9f493f | |
+| Vintage Cast Iron Wood Burning Stove | mah.in | CC BY 4.0 | https://sketchfab.com/3d-models/c98a16111c7d4ff68aecf1eb4ed4ea57 | flue pipe added |
+| Vintage Wooden Bookshelf with Decor | mah.in | CC BY 4.0 | https://sketchfab.com/3d-models/69c81da7e5e5436baf086fae4e44ec8a | built-in floor patch removed |
+| Stylized Medieval Bed | RipeR | CC BY 4.0 | https://sketchfab.com/3d-models/d958bb9c5df448bd81d72bab7a2d3de4 | |
+| Old Books Stack / Spell Books | wallstreetgoat | CC BY 4.0 | https://sketchfab.com/3d-models/9c333216a8de4b3699a81c88db1904f0 | |
+| Stylized Potted Ivy | Meemoe_ | CC BY 4.0 | https://sketchfab.com/3d-models/b7442c395ff943e19f3bbad32f6fa02f | |
+| Stylized Desk Lamp | MatthewTheoblad | CC BY 4.0 | https://sketchfab.com/3d-models/c4c277adfd2742e3a4550ef3b299b9a5 | recoloured red to amber |
+
+## Textures (Poly Haven, CC0)
+
+| Asset | Author | URL |
+|-------|--------|-----|
+| Wood Planks | Amal Kumar | https://polyhaven.com/a/wood_planks |
+| Raw Plank Wall | Dimitrios Savva | https://polyhaven.com/a/raw_plank_wall |
+
+## Made for this game
+
+Room shell, window, mullions, sill, roof, beams, ladder, shelves, corkboard, rug (and its plaid texture), stove flue:
+scripted in Blender (`tools/blender/`). Sky, stars, aurora, terrain, trees, lake, town lights and clouds are procedural.
+Star positions come from public astronomical catalogue values (RA/Dec/magnitude).
+
+## Fonts (Google Fonts)
+
+| Font | Author | License |
+|------|--------|---------|
+| IBM Plex Mono | IBM | SIL OFL 1.1 |
+| Caveat | Impallari Type | SIL OFL 1.1 |
+| Cormorant Garamond | Christian Thalmann | SIL OFL 1.1 |
