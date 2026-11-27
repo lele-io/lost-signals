@@ -1,0 +1,172 @@
+import * as THREE from 'three';
+
+export interface Interactable {
+  object: THREE.Object3D;
+  kind: 'knob' | 'slider' | 'switch' | 'key' | 'button';
+  hint: () => string;
+  /** drag delta in screen pixels (dx, dy) */
+  onDrag?: (dx: number, dy: number) => void;
+  onWheel?: (delta: number) => void;
+  onClick?: () => void;
+  onPress?: (down: boolean) => void;
+}
+
+/**
+ * Hover + drag interaction for 3D controls. Hovered objects get a soft fresnel
+ * rim glow and a cursor change; knobs turn with vertical (or circular) drags or
+ * the mouse wheel, sliders follow vertical drags, switches toggle on click.
+ */
+export class Interaction {
+  enabled = false;
+  private items: Interactable[] = [];
+  private byMesh = new Map<THREE.Object3D, Interactable>();
+  private targets: THREE.Object3D[] = [];
+  private ray = new THREE.Raycaster();
+  private pointer = new THREE.Vector2(9, 9);
+  private hovered: Interactable | null = null;
+  private active: Interactable | null = null;
+  private last = { x: 0, y: 0 };
+  private rims = new Map<Interactable, THREE.Mesh[]>();
+  private rimMat: THREE.ShaderMaterial;
+  private hintEl: HTMLDivElement;
+  onDragChange?: (dragging: boolean) => void;
+
+  constructor(private camera: THREE.Camera, private dom: HTMLElement, uiRoot: HTMLElement) {
+    this.rimMat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color('#5DCAA5').multiplyScalar(1.6) }, uTime: { value: 0 } },
+      vertexShader: /* glsl */ `
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position + normal * 0.0015, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor; uniform float uTime;
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 2.2);
+          float pulse = 0.8 + 0.2 * sin(uTime * 4.0);
+          gl_FragColor = vec4(uColor * f * pulse, f * 0.9);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.hintEl = document.createElement('div');
+    this.hintEl.className = 'ls-hint';
+    uiRoot.appendChild(this.hintEl);
+
+    dom.addEventListener('pointermove', (e) => this.move(e));
+    dom.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointerup', () => this.up());
+    dom.addEventListener('wheel', (e) => {
+      if (!this.enabled || !this.hovered?.onWheel) return;
+      e.preventDefault();
+      this.hovered.onWheel(Math.sign(e.deltaY));
+      this.showHint(this.hovered);
+    }, { passive: false });
+  }
+
+  add(item: Interactable) {
+    this.items.push(item);
+    item.object.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !o.name.endsWith('_outline')) {
+        this.byMesh.set(o, item);
+        this.targets.push(o);
+      }
+    });
+  }
+
+  private pick(): Interactable | null {
+    this.ray.setFromCamera(this.pointer, this.camera);
+    const hit = this.ray.intersectObjects(this.targets, false)[0];
+    return hit ? this.byMesh.get(hit.object) ?? null : null;
+  }
+
+  private move(e: PointerEvent) {
+    const r = this.dom.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.hintEl.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 14}px)`;
+    if (this.active) {
+      const dx = e.clientX - this.last.x;
+      const dy = e.clientY - this.last.y;
+      this.last = { x: e.clientX, y: e.clientY };
+      this.active.onDrag?.(dx, dy);
+      this.showHint(this.active);
+    }
+  }
+
+  private down(e: PointerEvent) {
+    if (!this.enabled || e.button !== 0) return;
+    const it = this.pick();
+    if (!it) return;
+    this.last = { x: e.clientX, y: e.clientY };
+    if (it.onClick) it.onClick();
+    if (it.onPress) it.onPress(true);
+    if (it.onDrag || it.onPress) {
+      this.active = it;
+      this.onDragChange?.(true);
+      document.body.style.cursor = it.onDrag ? 'grabbing' : 'pointer';
+    }
+    this.showHint(it);
+  }
+
+  private up() {
+    if (!this.active) return;
+    this.active.onPress?.(false);
+    this.active = null;
+    this.onDragChange?.(false);
+  }
+
+  private setRim(it: Interactable | null) {
+    if (this.hovered === it) return;
+    if (this.hovered) {
+      for (const m of this.rims.get(this.hovered) ?? []) m.removeFromParent();
+    }
+    this.hovered = it;
+    if (it) {
+      let rims = this.rims.get(it);
+      if (!rims) {
+        rims = [];
+        it.object.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh && !o.name.endsWith('_outline')) {
+            const rim = new THREE.Mesh(mesh.geometry, this.rimMat);
+            rim.raycast = () => {};
+            rim.renderOrder = 10;
+            rims!.push(rim);
+            (rim as unknown as { _host: THREE.Object3D })._host = mesh;
+          }
+        });
+        this.rims.set(it, rims);
+      }
+      for (const rim of rims) (rim as unknown as { _host: THREE.Object3D })._host.add(rim);
+    }
+  }
+
+  private showHint(it: Interactable | null) {
+    if (!it) {
+      this.hintEl.classList.remove('is-on');
+      return;
+    }
+    this.hintEl.textContent = it.hint();
+    this.hintEl.classList.add('is-on');
+  }
+
+  update(t: number) {
+    this.rimMat.uniforms.uTime.value = t;
+    if (!this.enabled) {
+      this.setRim(null);
+      this.showHint(null);
+      if (!this.active) document.body.style.cursor = '';
+      return;
+    }
+    if (this.active) return;
+    const it = this.pick();
+    this.setRim(it);
+    this.showHint(it);
+    document.body.style.cursor = it ? (it.onDrag ? 'grab' : 'pointer') : '';
+  }
+}

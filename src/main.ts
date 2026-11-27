@@ -7,6 +7,8 @@ import { bindViewKeys } from './core/viewNav';
 import { SettingsMenu } from './ui/settingsMenu';
 import { STATION_Y, World } from './world/World';
 import { settings } from './settings/settings';
+import { Interaction } from './core/Interaction';
+import { Console3D } from './radio/Console3D';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLDivElement;
@@ -40,7 +42,7 @@ const menu = new SettingsMenu(ui);
 let paused = false;
 menu.onToggle = (open) => {
   paused = open;
-  rig.enabled = !open;
+  rig.enabled = !open && !dragging;
   document.body.classList.toggle('is-paused', open);
 };
 
@@ -77,11 +79,21 @@ if (debug) {
       simT += dt;
       world.update(dt, simT + loopT);
       rig.update(dt);
+      consoleUi?.update(dt, simT + loopT);
     }
+    interaction.update(simT + loopT);
     renderer.render(dt);
   };
   Object.assign(window, { __ls: { world, rig, camera, renderer, THREE, bench, step } });
 }
+
+const interaction = new Interaction(camera, canvas, ui);
+let dragging = false;
+interaction.onDragChange = (d) => {
+  dragging = d;
+  rig.enabled = !d && !paused;
+};
+let consoleUi: Console3D | null = null;
 
 const loop = new Loop();
 loop.add((dt, t) => {
@@ -89,7 +101,12 @@ loop.add((dt, t) => {
   if (!paused) {
     world.update(dt, t + simT);
     rig.update(dt);
+    interaction.enabled = rig.name === 'desk' && !rig.transitioning;
+    consoleUi?.update(dt, t + simT);
+  } else {
+    interaction.enabled = false;
   }
+  interaction.update(t);
   renderer.render(dt);
   if (debug) fpsEl.textContent = `${loop.fps} fps · ${rig.name ?? ''}`;
 });
@@ -108,6 +125,8 @@ world.ready
       });
     }
     rig.jump(params.get('view') ?? 'desk');
+    consoleUi = new Console3D(world.stationModel, interaction);
+    if (debug) Object.assign((window as unknown as { __ls: object }).__ls, { console: consoleUi, interaction });
     bindViewKeys(rig, () => paused);
     loop.start();
     requestAnimationFrame(() =>

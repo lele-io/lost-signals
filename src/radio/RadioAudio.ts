@@ -1,0 +1,119 @@
+import { audio } from '../audio/AudioEngine';
+import type { RadioState } from './RadioState';
+
+/**
+ * Receiver audio, fully procedural:
+ *   static (white noise + crackle) + signal oscillator
+ *   -> high-pass (slider 1) -> low-pass (slider 2) -> gain knob -> soft clip -> analyser -> radio bus
+ * The analyser feeds the oscilloscope, so what you see is what you hear.
+ */
+export class RadioAudio {
+  analyser: AnalyserNode | null = null;
+  private noiseGain!: GainNode;
+  private crackleGain!: GainNode;
+  private sigGain!: GainNode;
+  private osc!: OscillatorNode;
+  private osc2!: OscillatorNode;
+  private hp!: BiquadFilterNode;
+  private lp!: BiquadFilterNode;
+  private amp!: GainNode;
+  private shaper!: WaveShaperNode;
+  private ready = false;
+  readonly timeData = new Float32Array(1024);
+  readonly freqData = new Uint8Array(512);
+
+  constructor(private radio: RadioState) {
+    audio.onReady(() => this.build());
+  }
+
+  private build() {
+    const c = audio.ctx!;
+    const noise = c.createBufferSource();
+    noise.buffer = audio.noise();
+    noise.loop = true;
+    this.noiseGain = c.createGain();
+    this.noiseGain.gain.value = 0;
+    // pink-ish tilt so the static sounds like a radio, not a hair dryer
+    const tilt = c.createBiquadFilter();
+    tilt.type = 'lowshelf';
+    tilt.frequency.value = 600;
+    tilt.gain.value = 6;
+    noise.connect(tilt).connect(this.noiseGain);
+
+    // crackle: sparse clicks
+    const len = c.sampleRate * 3;
+    const cb = c.createBuffer(1, len, c.sampleRate);
+    const d = cb.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 0.9 : 0;
+    const crackle = c.createBufferSource();
+    crackle.buffer = cb;
+    crackle.loop = true;
+    this.crackleGain = c.createGain();
+    this.crackleGain.gain.value = 0;
+    crackle.connect(this.crackleGain);
+
+    // signal: a slightly rich tone (fundamental + soft octave)
+    this.osc = c.createOscillator();
+    this.osc.type = 'sine';
+    this.osc2 = c.createOscillator();
+    this.osc2.type = 'triangle';
+    const o2g = c.createGain();
+    o2g.gain.value = 0.18;
+    this.sigGain = c.createGain();
+    this.sigGain.gain.value = 0;
+    this.osc.connect(this.sigGain);
+    this.osc2.connect(o2g).connect(this.sigGain);
+
+    const sum = c.createGain();
+    this.noiseGain.connect(sum);
+    this.crackleGain.connect(sum);
+    this.sigGain.connect(sum);
+
+    this.hp = c.createBiquadFilter();
+    this.hp.type = 'highpass';
+    this.hp.Q.value = 0.7;
+    this.lp = c.createBiquadFilter();
+    this.lp.type = 'lowpass';
+    this.lp.Q.value = 0.9;
+    this.amp = c.createGain();
+    this.shaper = c.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      const x = (i / 1023) * 2 - 1;
+      curve[i] = Math.tanh(x * 1.8) / Math.tanh(1.8);
+    }
+    this.shaper.curve = curve;
+    this.analyser = c.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.6;
+
+    sum.connect(this.hp).connect(this.lp).connect(this.amp).connect(this.shaper).connect(this.analyser);
+    this.analyser.connect(audio.radio);
+
+    noise.start();
+    crackle.start();
+    this.osc.start();
+    this.osc2.start();
+    this.ready = true;
+  }
+
+  update() {
+    if (!this.ready) return;
+    const c = audio.ctx!;
+    const t = c.currentTime;
+    const r = this.radio;
+    const on = r.switches.power;
+    const k = 0.04;
+    this.noiseGain.gain.setTargetAtTime(on ? r.noiseLevel * 0.55 : 0, t, k);
+    this.crackleGain.gain.setTargetAtTime(on ? 0.25 + r.noiseLevel * 0.3 : 0, t, k);
+    this.sigGain.gain.setTargetAtTime(on ? r.sigLevel * 0.4 : 0, t, 0.012);
+    this.osc.frequency.setTargetAtTime(r.tone, t, 0.03);
+    this.osc2.frequency.setTargetAtTime(r.tone * 2, t, 0.03);
+    const filt = r.switches.filter;
+    this.hp.frequency.setTargetAtTime(filt ? r.lowCutHz : 60, t, 0.05);
+    this.lp.frequency.setTargetAtTime(filt ? r.highCutHz : 6500, t, 0.05);
+    this.amp.gain.setTargetAtTime(0.35 + r.gain * 1.4, t, 0.05);
+    this.analyser!.getFloatTimeDomainData(this.timeData);
+    this.analyser!.getByteFrequencyData(this.freqData);
+  }
+}

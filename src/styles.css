@@ -101,3 +101,14 @@ html, body {
 }
 .ls-btn--ghost { color: #9fc9bb; background: transparent; border-color: rgb(93 202 165 / 0.35); }
 .ls-btn:hover { filter: brightness(1.1); }
+
+/* Hover hint next to the cursor (diegetic-ish label, terminal style) */
+.ls-hint {
+  position: fixed; left: 0; top: 0; pointer-events: none !important;
+  font: 500 12px/1.2 var(--mono); letter-spacing: 0.02em;
+  color: #d8fff0; background: rgb(10 16 20 / 0.78);
+  border: 1px solid rgb(93 202 165 / 0.45); border-radius: 3px;
+  padding: 4px 7px; white-space: nowrap;
+  opacity: 0; transition: opacity 0.15s;
+}
+.ls-hint.is-on { opacity: 1; }
