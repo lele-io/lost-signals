@@ -10,6 +10,7 @@ export class Hud {
   private esc: HTMLDivElement;
   private toasts: HTMLDivElement;
   private crosshair: HTMLDivElement;
+  private conditions: HTMLDivElement;
   onLeft?: () => void;
   onRight?: () => void;
 
@@ -22,6 +23,7 @@ export class Hud {
       <div class="ls-hud__prompt" hidden></div>
       <div class="ls-hud__esc"><kbd>Esc</kbd> menu &amp; controls</div>
       <div class="ls-hud__cross" hidden></div>
+      <div class="ls-hud__conditions" hidden></div>
       <div class="ls-hud__toasts" aria-live="polite"></div>`;
     parent.appendChild(this.root);
     this.left = this.root.querySelector('.ls-hud__nav--l')!;
@@ -30,6 +32,7 @@ export class Hud {
     this.esc = this.root.querySelector('.ls-hud__esc')!;
     this.toasts = this.root.querySelector('.ls-hud__toasts')!;
     this.crosshair = this.root.querySelector('.ls-hud__cross')!;
+    this.conditions = this.root.querySelector('.ls-hud__conditions')!;
     this.left.addEventListener('click', () => this.onLeft?.());
     this.right.addEventListener('click', () => this.onRight?.());
   }
@@ -50,6 +53,14 @@ export class Hud {
   say(html: string) {
     this.prompt.hidden = !html;
     if (this.prompt.innerHTML !== html) this.prompt.innerHTML = html;
+  }
+
+  set daily(text: string) {
+    if (this.conditions.textContent !== text) this.conditions.textContent = text;
+  }
+
+  set showDaily(visible: boolean) {
+    this.conditions.hidden = !visible || !this.conditions.textContent;
   }
 
   set cross(on: boolean) {

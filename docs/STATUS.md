@@ -11,8 +11,8 @@
 | 6 | Logbook + save system | done (3 slots, autosave, export/import, log sort + threads) |
 | 7 | More decode types: ciphers, patterns, coordinates, spectrogram images | done (one+ of each in signals.json) |
 | 8 | Star map + roof dish sequence | done |
-| 9 | Daily system: seeded daily signals, urgent/timed signals, weather | next |
-| 10 | Story + replies, branching, endings | partial: 3 senders, linear story chain, no replies yet |
+| 9 | Daily system: seeded daily signals, urgent/timed signals, weather | implemented |
+| 10 | Story + replies, branching, endings | implemented |
 | 11 | Upgrades + cosmetics with model tiers | not started (`progress.parts` is already earned) |
 | 12 | Sky events (hooks exist in Sky.ts; `?event=`) | not started as gameplay |
 | 13 | Polish: audio mix, loading/title, performance | title screen done; rest later |
@@ -25,6 +25,18 @@ the decoder → type the transcript / use the cipher tools → check (wrong word
 → logged, parts awarded, next signal unlocks. Coordinates → M (star map) → pencil mark →
 assign → "point the dish" → roof sequence → confirmed (that sender's signals get stronger).
 
+Each local date adds three seeded transmissions to the story band. The urgent carrier
+weakens over 24 hours. A scheduled carrier appears during the local hours shown in the
+HUD, with a different window for each weekday. Clear, cloudy, snowy and stormy nights
+change the sky and receiver noise. The optional systems can be toggled from Settings.
+
+After the original story chain, the relay asks for a reply and offers three routes.
+Press R at the desk to return to the exchange. Silence eventually selects the open-channel
+route. Follow-ups arrive on later dates, and the final broadcast arrives thirteen nights
+after the branch transmission is logged. Missing an urgent carrier can change the ending
+text without gating a route. Daily content is in `src/data/daily.json` and story content
+is in `src/data/signals.json`. Both use the existing v1 save fields.
+
 ## Known issues / rough edges
 - Console A part cuts are from an AI mesh: edges are slightly jagged up close.
 - The dish's facing is inferred from its geometry; slews correctly in tests but the mount
@@ -36,9 +48,4 @@ assign → "point the dish" → roof sequence → confirmed (that sender's signa
   fallback draws them.
 
 ## Next steps
-1. Milestone 9: date-seeded daily signal set on top of the story chain, an urgent signal
-   that decays (RadioState already supports `decay`), timed signals, weather affecting
-   clarity + sky (`Sky.setCloudCover`, snow).
-2. Milestone 10: replies (2–4 options after some decodes) stored in `progress.flags`,
-   branching `after` conditions in signals.json, endings framework.
-3. Milestone 11: spend parts on antenna tiers (band range), filters, decoder modules.
+Milestone 11: spend parts on antenna tiers (band range), filters, decoder modules.

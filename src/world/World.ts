@@ -6,6 +6,7 @@ import { createTrees } from './landscape/Trees';
 import { createCloudBanks, createLake, createTownLights } from './landscape/Valley';
 import { Station } from './Station';
 import { settings, type Quality } from '../settings/settings';
+import { createSnow } from './snow';
 
 /** Height of the observatory room floor above the summit (it is the station's upper floor). */
 export const STATION_Y = 6;
@@ -16,6 +17,7 @@ export class World {
   readonly pixelRatio = { value: 1 };
   private quality: Quality;
   private landscape = new THREE.Group();
+  private snow = createSnow();
   /** Room-space group: everything inside the observatory, offset to STATION_Y. */
   readonly station = new THREE.Group();
   readonly moonLight: THREE.DirectionalLight;
@@ -30,6 +32,8 @@ export class World {
 
     this.buildLandscape();
     scene.add(this.landscape);
+    this.snow.position.y = STATION_Y;
+    scene.add(this.snow);
 
     this.station.name = 'Station';
     this.station.position.y = STATION_Y;
@@ -80,11 +84,19 @@ export class World {
 
   setPixelRatio(pr: number) {
     this.pixelRatio.value = pr;
+    this.snow.material.uniforms.pixelRatio.value = pr;
     this.sky.setPixelRatio(pr);
+  }
+
+  setWeather(clouds: number, snow: number) {
+    this.sky.setCloudCover(clouds);
+    this.snow.material.uniforms.amount.value = snow;
+    this.snow.visible = snow > 0;
   }
 
   update(dt: number, t: number) {
     atmosphere.uTime.value = t;
+    this.snow.material.uniforms.time.value = t;
     this.sky.update(dt, t);
     this.stationModel.update(t);
   }

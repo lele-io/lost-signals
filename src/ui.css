@@ -150,6 +150,21 @@ kbd {
 .ls-entry.is-partial .ls-entry__t { color: #5a5040; }
 
 /* ---------- decoder terminal ---------- */
+.ls-hud__conditions {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 180px);
+  padding: 6px 12px;
+  border: 1px solid rgb(250 199 117 / 0.24);
+  border-radius: 6px;
+  background: rgb(20 16 29 / 0.78);
+  color: #f2d5a8;
+  font: 0.75rem/1.5 var(--mono);
+  text-align: center;
+}
 .ls-term { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(4 8 8 / 0.55); backdrop-filter: blur(3px); }
 .ls-term[hidden] { display: none; }
 .ls-term__panel {
@@ -196,6 +211,13 @@ kbd {
 .ls-term button:hover:not([disabled]) { background: rgb(93 202 165 / 0.14); }
 .ls-term button[disabled] { opacity: 0.35; cursor: default; }
 .ls-term .ls-term__check { color: #08140f; background: #5DCAA5; border-color: #5DCAA5; text-shadow: none; }
+.ls-term__reply:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(93 202 165 / 0.26);
+}
+.ls-term__reply button { text-align: left; }
 
 /* ---------- star map ---------- */
 .ls-map { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(4 6 18 / 0.6); backdrop-filter: blur(3px); }

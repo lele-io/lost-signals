@@ -46,6 +46,7 @@ export class RadioState {
   ) as Record<SwitchId, boolean>;
 
   signals: SignalDef[] = [];
+  weatherNoise = 0;
 
   // outputs (updated by step)
   strength = 0;          // meter needle 0..1
@@ -151,7 +152,7 @@ export class RadioState {
     }
 
     // static: broad, louder with gain; the band filter narrows it
-    let noise = 0.35 + 0.05 * Math.sin(t * 0.7);
+    let noise = 0.35 + this.weatherNoise * (0.8 + 0.2 * Math.sin(t * 1.1)) + 0.05 * Math.sin(t * 0.7);
     let sig = level;
     if (this.switches.filter) {
       const width = Math.max(60, this.highCutHz - this.lowCutHz);

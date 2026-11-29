@@ -1,0 +1,404 @@
+{
+  "windows": [
+    {
+      "start": 21,
+      "end": 24
+    },
+    {
+      "start": 5,
+      "end": 8
+    },
+    {
+      "start": 18,
+      "end": 21
+    },
+    {
+      "start": 0,
+      "end": 4
+    },
+    {
+      "start": 20,
+      "end": 23
+    },
+    {
+      "start": 19,
+      "end": 22
+    },
+    {
+      "start": 12,
+      "end": 16
+    }
+  ],
+  "weather": [
+    "clear",
+    "clear",
+    "clear",
+    "cloudy",
+    "snow",
+    "storm"
+  ],
+  "regular": [
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "KEEP THE GLASS WARM",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is KEEP.",
+        "The transcript reads KEEP THE GLASS WARM."
+      ],
+      "story": "LANTERN logs a precaution against frost. There was weather on the other end once.",
+      "reward": 2
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "COUNT THE DARK WINDOWS",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is COUNT.",
+        "The transcript reads COUNT THE DARK WINDOWS."
+      ],
+      "story": "The old station ledger records lit windows. LANTERN has been keeping the other count.",
+      "reward": 2
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "THE LAMP REMEMBERS YOU",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is THE.",
+        "The transcript reads THE LAMP REMEMBERS YOU."
+      ],
+      "story": "LANTERN gives the lamp a memory the way an operator might give it a name.",
+      "reward": 2
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "FOG BELOW THE RIDGE",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is FOG.",
+        "The transcript reads FOG BELOW THE RIDGE."
+      ],
+      "story": "A weather report from a relay that should have no view of the ridge.",
+      "reward": 2
+    },
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "I CAN HEAR THE KETTLE",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is I.",
+        "Set the shift wheel to 7."
+      ],
+      "story": "Wren has been listening closely enough to recognize the kettle.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 7
+      }
+    },
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "SAVE ME A SEAT",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is SAVE.",
+        "Set the shift wheel to 13."
+      ],
+      "story": "Wren leaves a small request between the scheduled calls.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 13
+      }
+    },
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "A BIRD IN THE WIRE",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is A.",
+        "Set the shift wheel to 4."
+      ],
+      "story": "Wren has signed off with the outline of a bird again.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 4
+      }
+    },
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "YOUR CLOCK RUNS SLOW",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is YOUR.",
+        "Set the shift wheel to 19."
+      ],
+      "story": "Wren can hear the station clock through the open microphone.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 19
+      }
+    },
+    {
+      "sender": "chorus",
+      "kind": "pattern",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 900,
+      "wpm": 12,
+      "text": "2 4 8 16",
+      "hints": [
+        "Compare each group with the group before it.",
+        "Each group doubles the previous one.",
+        "The next group has 32 pulses."
+      ],
+      "story": "The Chorus tests whether a single voice can hear a growing crowd.",
+      "reward": 2,
+      "answer": "32",
+      "pattern": {
+        "mode": "sequence",
+        "groups": [
+          2,
+          4,
+          8,
+          16
+        ],
+        "question": "How many pulses come next?"
+      }
+    },
+    {
+      "sender": "chorus",
+      "kind": "pattern",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 900,
+      "wpm": 12,
+      "text": "1 4 9 16",
+      "hints": [
+        "Compare each group with the group before it.",
+        "These are square numbers: 1 x 1, 2 x 2, 3 x 3, 4 x 4.",
+        "The next group has 25 pulses."
+      ],
+      "story": "The Chorus sends the lengths of four sides of an invisible room.",
+      "reward": 2,
+      "answer": "25",
+      "pattern": {
+        "mode": "sequence",
+        "groups": [
+          1,
+          4,
+          9,
+          16
+        ],
+        "question": "How many pulses come next?"
+      }
+    },
+    {
+      "sender": "chorus",
+      "kind": "pattern",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 900,
+      "wpm": 12,
+      "text": "3 6 9 12",
+      "hints": [
+        "Compare each group with the group before it.",
+        "Each group adds three pulses.",
+        "The next group has 15 pulses."
+      ],
+      "story": "The Chorus marks time in groups of three.",
+      "reward": 2,
+      "answer": "15",
+      "pattern": {
+        "mode": "sequence",
+        "groups": [
+          3,
+          6,
+          9,
+          12
+        ],
+        "question": "How many pulses come next?"
+      }
+    },
+    {
+      "sender": "chorus",
+      "kind": "pattern",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 900,
+      "wpm": 12,
+      "text": "1 1 2 3 5 8",
+      "hints": [
+        "Compare each group with the group before it.",
+        "Add the last two groups to find the next.",
+        "The next group has 13 pulses."
+      ],
+      "story": "The Chorus repeats the sequence from an older station recording.",
+      "reward": 2,
+      "answer": "13",
+      "pattern": {
+        "mode": "sequence",
+        "groups": [
+          1,
+          1,
+          2,
+          3,
+          5,
+          8
+        ],
+        "question": "How many pulses come next?"
+      }
+    }
+  ],
+  "urgent": [
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 1,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "THE RELAY IS SLIPPING",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is THE.",
+        "The transcript reads THE RELAY IS SLIPPING."
+      ],
+      "story": "A warning arrived before the relay dropped below the noise.",
+      "reward": 3
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 1,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "CARRY OUR LAST LIGHT",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is CARRY.",
+        "The transcript reads CARRY OUR LAST LIGHT."
+      ],
+      "story": "A fragment of a handoff arrived intact.",
+      "reward": 3
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 1,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "LOG US WHILE YOU CAN",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is LOG.",
+        "The transcript reads LOG US WHILE YOU CAN."
+      ],
+      "story": "There were several voices behind the call sign.",
+      "reward": 3
+    }
+  ],
+  "timed": [
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "MEET ME BETWEEN CALLS",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is MEET.",
+        "Set the shift wheel to 11."
+      ],
+      "story": "Wren waits for a short gap in the relay schedule.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 11
+      }
+    },
+    {
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "THE QUIET HOUR IS OURS",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is THE.",
+        "Set the shift wheel to 15."
+      ],
+      "story": "Wren has found an hour when the other stations are quiet.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 15
+      }
+    },
+    {
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "CHECK THE EMPTY CHANNEL",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is CHECK.",
+        "The transcript reads CHECK THE EMPTY CHANNEL."
+      ],
+      "story": "LANTERN has been transmitting during the relay's maintenance window.",
+      "reward": 2
+    }
+  ]
+}

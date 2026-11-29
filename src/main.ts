@@ -91,7 +91,6 @@ function startGame(slot: number, isNew: boolean) {
   if (isNew) saves.write(data);
   session?.dispose();
   session = new Session(data, { world, rig, hud, book, interaction, console: consoleUi!, ui, goSeated: () => sitDown() });
-  session.applyToRadio();
   menu.inGame = true;
   hud.visible = true;
   sitDown(isNew ? 2.4 : 1.6);
@@ -163,6 +162,8 @@ window.addEventListener('keydown', (e) => {
     openBook('Log');
   } else if (k === 'm') {
     session?.openStarMap();
+  } else if (k === 'r' && mode === 'seated') {
+    session?.openStoryRecord();
   }
 });
 
@@ -206,6 +207,7 @@ hud.onRight = () => {
 
 function updateHud() {
   if (mode === 'title') return;
+  hud.showDaily = mode === 'seated' && !overlayOpen();
   if (overlayOpen()) {
     hud.nav(null, null);
     hud.say('');

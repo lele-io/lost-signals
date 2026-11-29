@@ -1,5 +1,5 @@
 {
-  "_comment": "Story senders. Each has its own voice and preferred signal style. Story branching / endings arrive in milestone 10; until then signals reference these keys.",
+  "_comment": "Story and daily transmissions reference these senders. Each has its own voice and preferred signal style.",
   "senders": {
     "unknown": { "name": "unknown sender", "style": "", "voice": "" },
     "lantern": {

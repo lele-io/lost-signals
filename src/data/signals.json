@@ -1,5 +1,5 @@
 {
-  "_comment": "Story signals in unlock order. A signal becomes receivable once the signal named in 'after' is decoded (none = available from the start). The daily system (milestone 9) will add seeded signals on top. Kinds: morse (decode the keying), cipher (received as text, break the cipher), pattern (count pulses / read binary), coords (morse coordinates, then plot on the star map and confirm with the dish), image (a word drawn on the spectrogram waterfall). 'answer' is compared after normalising (letters, digits, single spaces).",
+  "_comment": "Story signals in unlock order. after names a decoded prerequisite. requires matches saved story flags. daysAfter waits local calendar days after the prerequisite decode.",
   "signals": [
     {
       "id": "lantern-1", "sender": "lantern", "kind": "morse",
@@ -114,8 +114,201 @@
         "RA 20H 41M ...",
         "RA 20H 41M DEC 45 17, then plot it with M."
       ],
-      "story": "The Chorus points somewhere too. Two marks on the map now.",
+      "story": "The Chorus points somewhere too. Two marks on the map now. The new coordinates repeat with a call for tomorrow's watch.",
       "reward": 4
+    },
+    {
+      "id": "relay-briefing",
+      "after": "chorus-3",
+      "daysAfter": 1,
+      "freq": 8.432,
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "WE KEEP THE LOST VOICES",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is WE.",
+        "The transcript reads WE KEEP THE LOST VOICES."
+      ],
+      "story": "LANTERN is a relay built from recordings of missing operators. The Chorus wants to join it. Wren wants the recordings set free.",
+      "reward": 2,
+      "reply": {
+        "prompt": "The relay asks for your answer. It will leave the channel open if you stay silent for three nights.",
+        "fallback": { "id": "listen", "afterDays": 3 },
+        "options": [
+          {
+            "id": "shelter",
+            "text": "Keep the voices here. I will tend the relay."
+          },
+          {
+            "id": "release",
+            "text": "Give Wren the archive. Let the voices go."
+          },
+          {
+            "id": "listen",
+            "text": "Leave the channel open in silence.",
+            "silent": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "relay-shelter",
+      "after": "relay-briefing",
+      "daysAfter": 1,
+      "requires": {
+        "reply:relay-briefing:shelter": true
+      },
+      "freq": 16.318,
+      "sender": "chorus",
+      "kind": "pattern",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 900,
+      "wpm": 12,
+      "text": "4 8 12 16",
+      "hints": [
+        "Compare each group with the group before it.",
+        "Four voices join with each call.",
+        "The next group has 20 pulses."
+      ],
+      "story": "The Chorus begins moving its voices into the station's relay. They ask you to listen again in thirteen nights.",
+      "reward": 2,
+      "answer": "20",
+      "pattern": {
+        "mode": "sequence",
+        "groups": [
+          4,
+          8,
+          12,
+          16
+        ],
+        "question": "How many voices answer in the next group?"
+      }
+    },
+    {
+      "id": "relay-release",
+      "after": "relay-briefing",
+      "daysAfter": 1,
+      "requires": {
+        "reply:relay-briefing:release": true
+      },
+      "freq": 16.318,
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "OPEN THE OUTBOUND GATE",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is OPEN.",
+        "Set the shift wheel to 9."
+      ],
+      "story": "Wren has found a route out past the last staffed relay. The crossing will take thirteen nights.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 9
+      }
+    },
+    {
+      "id": "relay-listen",
+      "after": "relay-briefing",
+      "daysAfter": 1,
+      "requires": {
+        "reply:relay-briefing:listen": true
+      },
+      "freq": 16.318,
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "WE WILL CALL AGAIN",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is WE.",
+        "The transcript reads WE WILL CALL AGAIN."
+      ],
+      "story": "LANTERN leaves the channel open and gives every voice the choice to call. The relay will report back in thirteen nights.",
+      "reward": 2
+    },
+    {
+      "id": "ending-shelter",
+      "after": "relay-shelter",
+      "daysAfter": 13,
+      "freq": 21.614,
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "THIS LIGHT IS OUR HOME",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is THIS.",
+        "The transcript reads THIS LIGHT IS OUR HOME."
+      ],
+      "story": "At dusk the relay begins calling the missing operators by name. Your station answers each one.",
+      "reward": 2,
+      "ending": "A Light Kept",
+      "missedUrgent": "One call sign stays blank in the new ledger. You leave its line open."
+    },
+    {
+      "id": "ending-release",
+      "after": "relay-release",
+      "daysAfter": 13,
+      "freq": 21.614,
+      "sender": "wren",
+      "kind": "cipher",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 820,
+      "wpm": 12,
+      "text": "THE SKY HAS ROOM",
+      "hints": [
+        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "The first word is THE.",
+        "Set the shift wheel to 6."
+      ],
+      "story": "Wren sends the archive beyond the last relay. The channel goes quiet, then a new voice answers from farther out.",
+      "reward": 2,
+      "cipher": {
+        "type": "shift",
+        "key": 6
+      },
+      "ending": "Open Sky",
+      "missedUrgent": "Wren sends a brief carrier in memory of the relay fragment that never arrived."
+    },
+    {
+      "id": "ending-listen",
+      "after": "relay-listen",
+      "daysAfter": 13,
+      "freq": 21.614,
+      "sender": "lantern",
+      "kind": "morse",
+      "bandwidthKhz": 4,
+      "strength": 0.91,
+      "toneHz": 700,
+      "wpm": 12,
+      "text": "UNTIL THE NEXT WATCH",
+      "hints": [
+        "Use the Morse card in the station notebook. The gaps separate words.",
+        "The first word is UNTIL.",
+        "The transcript reads UNTIL THE NEXT WATCH."
+      ],
+      "story": "You hear the Chorus spread out into individual voices. One still calls at the start of every watch.",
+      "reward": 2,
+      "ending": "The Next Watch",
+      "missedUrgent": "You keep the gap in the watch schedule where the lost call used to be."
     }
   ]
 }

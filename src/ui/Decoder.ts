@@ -8,6 +8,8 @@ export interface DecoderState {
   transcript: string;
   hintsUsed: number;
   complete: boolean;
+  reply?: string;
+  postscript?: string;
 }
 
 /**
@@ -26,6 +28,7 @@ export class Decoder {
   onCheck?: (sig: LiveSignal, text: string) => { ok: boolean; words?: boolean[] };
   onHint?: (sig: LiveSignal) => string | null;
   onSavePartial?: (sig: LiveSignal, text: string) => void;
+  onReply?: (sig: LiveSignal, option: string) => string | undefined;
   onClose?: () => void;
 
   constructor(parent: HTMLElement) {
@@ -33,20 +36,24 @@ export class Decoder {
     this.root.className = 'ls-term';
     this.root.hidden = true;
     parent.appendChild(this.root);
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (!this.open) return;
-        if (e.key === 'Escape') {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          this.close();
-        }
-        // typing in the terminal must not move the camera or key the morse
-        e.stopPropagation();
-      },
-      true,
-    );
+    window.addEventListener('keydown', this.onKey, true);
+  }
+
+  private onKey = (e: KeyboardEvent) => {
+    if (!this.open) return;
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.close();
+    }
+    // Typing in the terminal must not move the camera or key the radio.
+    e.stopPropagation();
+  };
+
+  dispose() {
+    this.close();
+    window.removeEventListener('keydown', this.onKey, true);
+    this.root.remove();
   }
 
   get isOpen() {
@@ -126,8 +133,9 @@ export class Decoder {
         <div class="ls-term__rx"></div>
         ${tools}
         <label class="ls-term__label">${st.complete ? 'decoded' : d.kind === 'pattern' ? 'your answer' : 'your transcript'}</label>
-        <textarea class="ls-term__in" rows="2" spellcheck="false" ${st.complete ? 'readonly' : ''}>${st.transcript}</textarea>
+        <textarea class="ls-term__in" rows="2" spellcheck="false" ${st.complete ? 'readonly' : ''}></textarea>
         <div class="ls-term__result"></div>
+        <div class="ls-term__reply" hidden></div>
         <div class="ls-term__hints">${d.hints.slice(0, st.hintsUsed).map((h, i) => `<div><b>hint ${i + 1}</b> ${h}</div>`).join('')}</div>
         <footer>
           <button type="button" class="ls-term__hint" ${st.hintsUsed >= 3 || st.complete ? 'disabled' : ''}>hint (${3 - st.hintsUsed} left)</button>
@@ -139,9 +147,32 @@ export class Decoder {
     this.renderRx();
     this.tick();
     const input = this.root.querySelector<HTMLTextAreaElement>('.ls-term__in')!;
+    input.value = st.transcript;
     const result = this.root.querySelector<HTMLElement>('.ls-term__result')!;
     if (st.complete) result.innerHTML = `<span class="ok">✓ logged</span> ${d.story}`;
     else setTimeout(() => input.focus(), 50);
+    if (st.complete && st.postscript) {
+      const note = document.createElement('p');
+      note.textContent = st.postscript;
+      result.appendChild(note);
+    }
+    if (st.complete && d.reply) {
+      const panel = this.root.querySelector<HTMLElement>('.ls-term__reply')!;
+      panel.hidden = false;
+      const label = document.createElement('div');
+      label.textContent = st.reply ?? d.reply.prompt;
+      panel.appendChild(label);
+      if (!st.reply) for (const option of d.reply.options) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = option.text;
+        button.addEventListener('click', () => {
+          st.reply = this.onReply?.(sig, option.id);
+          if (st.reply) this.render();
+        });
+        panel.appendChild(button);
+      }
+    }
 
     const preview = this.root.querySelector<HTMLElement>('.ls-term__preview');
     const updatePreview = () => {

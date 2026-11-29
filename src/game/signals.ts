@@ -8,6 +8,11 @@ export interface StoryDef {
   sender: string;
   kind: Kind;
   after?: string;
+  daysAfter?: number;
+  requires?: Record<string, boolean>;
+  reply?: { prompt: string; fallback?: { id: string; afterDays: number }; options: { id: string; text: string; silent?: boolean }[] };
+  ending?: string;
+  missedUrgent?: string;
   freq: number;
   bandwidthKhz: number;
   strength: number;
