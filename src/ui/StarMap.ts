@@ -31,6 +31,8 @@ export class StarMap {
   pending: MapSource[] = [];
   onPlot?: (id: string, ra: number, dec: number) => boolean;
   onDish?: (id: string) => void;
+  onObserve?: (id: string) => void;
+  canObserve = false;
   onClose?: () => void;
 
   constructor(parent: HTMLElement) {
@@ -38,18 +40,19 @@ export class StarMap {
     this.root.className = 'ls-map';
     this.root.hidden = true;
     parent.appendChild(this.root);
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (!this.open) return;
-        if (e.key === 'Escape' || e.key.toLowerCase() === 'm') {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          this.close();
-        }
-      },
-      true,
-    );
+    window.addEventListener('keydown', this.onKey, true);
+  }
+
+  private onKey = (e: KeyboardEvent) => {
+    if (!this.open || (e.key !== 'Escape' && e.key.toLowerCase() !== 'm')) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    this.close();
+  };
+
+  dispose() {
+    window.removeEventListener('keydown', this.onKey, true);
+    this.root.remove();
   }
 
   get isOpen() {
@@ -85,7 +88,9 @@ export class StarMap {
             .map(
               (s) =>
                 `<div class="ls-map__row"><span style="color:${SENDER_COLOUR[s.sender] ?? '#fff'}">✦ ${s.label}</span>${
-                  s.confirmed ? '<em>confirmed</em>' : `<button type="button" data-dish="${s.id}">point the dish</button>`
+                  s.confirmed
+                    ? this.canObserve ? `<button type="button" data-observe="${s.id}">observe</button>` : '<em>confirmed</em>'
+                    : `<button type="button" data-dish="${s.id}">point the dish</button>`
                 }</div>`,
             )
             .join('')}
@@ -124,6 +129,12 @@ export class StarMap {
       b.addEventListener('click', () => {
         this.close();
         this.onDish?.(b.dataset.dish!);
+      }),
+    );
+    this.root.querySelectorAll<HTMLButtonElement>('[data-observe]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.close();
+        this.onObserve?.(b.dataset.observe!);
       }),
     );
     this.draw();

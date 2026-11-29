@@ -45,6 +45,7 @@ export class World {
     this.moonLight.target.position.set(0, STATION_Y, 0);
     this.moonLight.castShadow = true;
     this.moonLight.shadow.mapSize.set(2048, 2048);
+    this.moonLight.shadow.autoUpdate = false;
     const sc = this.moonLight.shadow.camera;
     sc.left = -4; sc.right = 4; sc.top = 4; sc.bottom = -4; sc.near = 1; sc.far = 30;
     this.moonLight.shadow.bias = -0.0008;
@@ -71,6 +72,11 @@ export class World {
       c.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose();
+        if (m.material instanceof THREE.ShaderMaterial) {
+          const atlas = m.material.uniforms.uMap?.value;
+          if (atlas instanceof THREE.Texture) atlas.dispose();
+          m.material.dispose();
+        }
       });
     });
     this.landscape.add(

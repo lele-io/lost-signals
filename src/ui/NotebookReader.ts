@@ -24,6 +24,7 @@ export class NotebookReader {
   private sort: 'date' | 'sender' = 'date';
   onClose?: () => void;
   onPage?: (page: number) => void;
+  onPinMorse?: () => void;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -127,7 +128,9 @@ export class NotebookReader {
     const R = this.pages[this.spread + 1];
     const cur = L?.tab;
     const page = (p: Page | undefined, n: number) =>
-      p ? `<section class="ls-book__page"><h3>${p.title}</h3>${p.html}<span class="ls-book__num">${n}</span></section>` : '<section class="ls-book__page"></section>';
+      p ? `<section class="ls-book__page"><h3>${p.title}</h3>
+        ${p.tab === 'Morse' && p === L ? '<button class="ls-book__pin-morse" type="button">Keep Morse card on desk</button>' : ''}
+        ${p.html}<span class="ls-book__num">${n}</span></section>` : '<section class="ls-book__page"></section>';
     this.root.innerHTML = `
       <div class="ls-book__wrap ${dir ? (dir > 0 ? 'turn-next' : 'turn-prev') : ''}">
         <nav class="ls-book__tabs">${TABS.map((t) => `<button type="button" data-tab="${t}" class="${t === cur ? 'is-on' : ''}">${t}</button>`).join('')}</nav>
@@ -149,6 +152,7 @@ export class NotebookReader {
     this.root.querySelector('.ls-book__corner--l')?.addEventListener('click', () => this.flip(-1));
     this.root.querySelector('.ls-book__corner--r')?.addEventListener('click', () => this.flip(1));
     this.root.querySelector('.ls-book__close')?.addEventListener('click', () => this.close());
+    this.root.querySelector('.ls-book__pin-morse')?.addEventListener('click', () => this.onPinMorse?.());
     this.root.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) =>
       b.addEventListener('click', () => {
         this.sort = b.dataset.sort as 'date' | 'sender';

@@ -11,6 +11,9 @@ export class Hud {
   private toasts: HTMLDivElement;
   private crosshair: HTMLDivElement;
   private conditions: HTMLDivElement;
+  private lens: HTMLDivElement;
+  private viewLeft: string | null = null;
+  private viewRight: string | null = null;
   onLeft?: () => void;
   onRight?: () => void;
 
@@ -23,8 +26,11 @@ export class Hud {
       <div class="ls-hud__prompt" hidden></div>
       <div class="ls-hud__esc"><kbd>Esc</kbd> menu &amp; controls</div>
       <div class="ls-hud__cross" hidden></div>
-      <div class="ls-hud__conditions" hidden></div>
-      <div class="ls-hud__toasts" aria-live="polite"></div>`;
+      <div class="ls-hud__lens" hidden><i></i><span></span></div>
+      <div class="ls-hud__status">
+        <div class="ls-hud__conditions" hidden></div>
+        <div class="ls-hud__toasts" aria-live="polite"></div>
+      </div>`;
     parent.appendChild(this.root);
     this.left = this.root.querySelector('.ls-hud__nav--l')!;
     this.right = this.root.querySelector('.ls-hud__nav--r')!;
@@ -33,6 +39,7 @@ export class Hud {
     this.toasts = this.root.querySelector('.ls-hud__toasts')!;
     this.crosshair = this.root.querySelector('.ls-hud__cross')!;
     this.conditions = this.root.querySelector('.ls-hud__conditions')!;
+    this.lens = this.root.querySelector('.ls-hud__lens')!;
     this.left.addEventListener('click', () => this.onLeft?.());
     this.right.addEventListener('click', () => this.onRight?.());
   }
@@ -43,10 +50,16 @@ export class Hud {
 
   /** Edge chips: null hides one. */
   nav(left: string | null, right: string | null) {
-    this.left.hidden = !left;
-    this.right.hidden = !right;
-    if (left) this.left.innerHTML = `<span class="ls-hud__arrow">◂</span><kbd>A</kbd> ${left}`;
-    if (right) this.right.innerHTML = `${right} <kbd>D</kbd><span class="ls-hud__arrow">▸</span>`;
+    if (this.viewLeft !== left) {
+      this.viewLeft = left;
+      this.left.hidden = !left;
+      if (left) this.left.innerHTML = `<span class="ls-hud__arrow">◂</span><kbd>A</kbd> ${left}`;
+    }
+    if (this.viewRight !== right) {
+      this.viewRight = right;
+      this.right.hidden = !right;
+      if (right) this.right.innerHTML = `${right} <kbd>D</kbd><span class="ls-hud__arrow">▸</span>`;
+    }
   }
 
   /** Bottom prompt; accepts simple HTML (kbd tags). Empty string hides it. */
@@ -61,6 +74,12 @@ export class Hud {
 
   set showDaily(visible: boolean) {
     this.conditions.hidden = !visible || !this.conditions.textContent;
+  }
+
+  set observing(label: string | undefined) {
+    this.lens.hidden = !label;
+    const caption = this.lens.lastElementChild!;
+    if (caption.textContent !== (label ?? '')) caption.textContent = label ?? '';
   }
 
   set cross(on: boolean) {

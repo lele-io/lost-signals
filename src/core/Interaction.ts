@@ -18,7 +18,6 @@ export interface Interactable {
  */
 export class Interaction {
   enabled = false;
-  private items: Interactable[] = [];
   private byMesh = new Map<THREE.Object3D, Interactable>();
   private targets: THREE.Object3D[] = [];
   private ray = new THREE.Raycaster();
@@ -28,12 +27,14 @@ export class Interaction {
   private last = { x: 0, y: 0 };
   private rims = new Map<Interactable, THREE.Mesh[]>();
   private rimMat: THREE.ShaderMaterial;
+  private idleRimMat: THREE.ShaderMaterial;
+  private rimsVisible = false;
   private hintEl: HTMLDivElement;
   onDragChange?: (dragging: boolean) => void;
 
   constructor(private camera: THREE.Camera, private dom: HTMLElement, uiRoot: HTMLElement) {
     this.rimMat = new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color('#5DCAA5').multiplyScalar(1.6) }, uTime: { value: 0 } },
+      uniforms: { uColor: { value: new THREE.Color('#5DCAA5').multiplyScalar(1.6) }, uTime: { value: 0 }, uOpacity: { value: 0.9 } },
       vertexShader: /* glsl */ `
         varying vec3 vN; varying vec3 vV;
         void main() {
@@ -43,17 +44,20 @@ export class Interaction {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uColor; uniform float uTime;
+        uniform vec3 uColor; uniform float uTime; uniform float uOpacity;
         varying vec3 vN; varying vec3 vV;
         void main() {
           float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 2.2);
           float pulse = 0.8 + 0.2 * sin(uTime * 4.0);
-          gl_FragColor = vec4(uColor * f * pulse, f * 0.9);
+          gl_FragColor = vec4(uColor * f * pulse, f * uOpacity);
         }`,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    this.idleRimMat = this.rimMat.clone();
+    this.idleRimMat.uniforms.uColor.value.set('#b1e3c8');
+    this.idleRimMat.uniforms.uOpacity.value = 0.23;
     this.hintEl = document.createElement('div');
     this.hintEl.className = 'ls-hint';
     uiRoot.appendChild(this.hintEl);
@@ -87,20 +91,31 @@ export class Interaction {
     this.up();
     this.setRim(null);
     this.showHint(null);
-    this.items = [];
     this.byMesh.clear();
     this.targets = [];
+    for (const rims of this.rims.values()) for (const rim of rims) rim.removeFromParent();
     this.rims.clear();
   }
 
   add(item: Interactable) {
-    this.items.push(item);
+    const hosts: THREE.Mesh[] = [];
     item.object.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && !o.name.endsWith('_outline')) {
+      if ((o as THREE.Mesh).isMesh && !o.name.endsWith('_outline') && !o.userData.interactionRim) {
         this.byMesh.set(o, item);
         this.targets.push(o);
+        hosts.push(o as THREE.Mesh);
       }
     });
+    const rims = hosts.map((host) => {
+      const rim = new THREE.Mesh(host.geometry, this.idleRimMat);
+      rim.userData.interactionRim = true;
+      rim.raycast = () => {};
+      rim.renderOrder = 10;
+      rim.visible = this.rimsVisible;
+      host.add(rim);
+      return rim;
+    });
+    this.rims.set(item, rims);
   }
 
   private pick(): Interactable | null {
@@ -147,27 +162,10 @@ export class Interaction {
   private setRim(it: Interactable | null) {
     if (this.hovered === it) return;
     if (this.hovered) {
-      for (const m of this.rims.get(this.hovered) ?? []) m.removeFromParent();
+      for (const rim of this.rims.get(this.hovered) ?? []) rim.material = this.idleRimMat;
     }
     this.hovered = it;
-    if (it) {
-      let rims = this.rims.get(it);
-      if (!rims) {
-        rims = [];
-        it.object.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (mesh.isMesh && !o.name.endsWith('_outline')) {
-            const rim = new THREE.Mesh(mesh.geometry, this.rimMat);
-            rim.raycast = () => {};
-            rim.renderOrder = 10;
-            rims!.push(rim);
-            (rim as unknown as { _host: THREE.Object3D })._host = mesh;
-          }
-        });
-        this.rims.set(it, rims);
-      }
-      for (const rim of rims) (rim as unknown as { _host: THREE.Object3D })._host.add(rim);
-    }
+    if (it) for (const rim of this.rims.get(it) ?? []) rim.material = this.rimMat;
   }
 
   private showHint(it: Interactable | null) {
@@ -181,6 +179,10 @@ export class Interaction {
 
   update(t: number) {
     this.rimMat.uniforms.uTime.value = t;
+    if (this.rimsVisible !== this.enabled) {
+      this.rimsVisible = this.enabled;
+      for (const rims of this.rims.values()) for (const rim of rims) rim.visible = this.enabled;
+    }
     if (!this.enabled) {
       this.setRim(null);
       this.showHint(null);

@@ -138,12 +138,12 @@ export class RadioAudio {
     this.bank.forEach((b, i) => b.gain.gain.setTargetAtTime(row && row[i] ? each : 0, t, 0.01));
   }
 
-  update() {
+  update(audible: boolean) {
     if (!this.ready) return;
     const c = audio.ctx!;
     const t = c.currentTime;
     const r = this.radio;
-    const on = r.switches.power;
+    const on = r.switches.power && audible;
     const k = 0.04;
     this.noiseGain.gain.setTargetAtTime(on ? r.noiseLevel * 0.55 : 0, t, k);
     this.crackleGain.gain.setTargetAtTime(on ? 0.25 + r.noiseLevel * 0.3 : 0, t, k);

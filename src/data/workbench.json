@@ -1,0 +1,31 @@
+﻿{
+  "items": [
+    { "id": "antenna", "name": "Roof antenna", "levels": [
+      { "name": "Copper feed", "cost": 5, "detail": "Extends the upper band to 36 MHz." },
+      { "name": "Deep-field array", "cost": 9, "detail": "Extends the upper band to 44 MHz." }
+    ] },
+    { "id": "filter", "name": "Noise filters", "levels": [
+      { "name": "Crystal filter", "cost": 3, "detail": "Lowers the noise floor with FLT on." },
+      { "name": "Matched filter", "cost": 6, "detail": "Lowers it further and opens a weak relay channel." }
+    ] },
+    { "id": "decoder", "name": "Decoder modules", "levels": [
+      { "name": "Pattern analyzer", "cost": 4, "detail": "Converts binary groups to numbers and opens a deep-band pulse channel." },
+      { "name": "Book reader", "cost": 7, "detail": "Reads indexed letters from the station almanac." }
+    ] },
+    { "id": "telescope", "name": "Telescope optics", "levels": [
+      { "name": "Wide-field eyepiece", "cost": 5, "detail": "Observe confirmed sources from the star map." }
+    ] }
+  ],
+  "cosmetics": [
+    { "id": "stock", "name": "Original station", "streak": 0, "light": "#ffb066", "metal": "#f0dcc4" },
+    { "id": "violet", "name": "Twilight lamp", "streak": 2, "light": "#d69cf2", "metal": "#d3b2e8" },
+    { "id": "gold", "name": "Honeyglass lamp", "streak": 4, "light": "#ffc46c", "metal": "#f7c875" }
+  ],
+  "book": [
+    "The fire burns low in a room full of maps.",
+    "The night keeps the names of every watcher.",
+    "We leave the gate ajar for the winter birds.",
+    "In spring the wires sing above the snow.",
+    "Quick foxes jump above the old wizard's gate, wary of the black moon."
+  ]
+}

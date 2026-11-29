@@ -86,6 +86,10 @@ export class SettingsMenu {
             <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk (standing) · <kbd>Shift</kbd> hurry · click to look</dd>
             <dt><kbd>L</kbd></dt><dd>notebook (log)</dd>
             <dt><kbd>M</kbd></dt><dd>star map</dd>
+            <dt><kbd>R</kbd></dt><dd>return to the relay exchange</dd>
+            <dt><kbd>U</kbd></dt><dd>station workbench</dd>
+            <dt><kbd>H</kbd></dt><dd>pin or put away the desk Morse card</dd>
+            <dt><kbd>C</kbd></dt><dd>look at the corkboard or return to the desk</dd>
           </dl>
         </section>
 

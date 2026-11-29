@@ -41,7 +41,12 @@ def texture_budget():
     """Downscale oversized textures in memory before export (sources stay full size on disk)."""
     done = []
     for img in bpy.data.images:
-        if not img.users or not img.has_data or img.size[0] == 0 or "emissive" in img.name:
+        if not img.users or "emissive" in img.name:
+            continue
+        # Packed FBX textures can still be lazy when the blend is opened headlessly.
+        if not img.has_data and (img.packed_file or img.filepath):
+            img.pixels[:1]
+        if not img.has_data or img.size[0] == 0:
             continue
         cap = next((v for k, v in TEX_MAX_BY_PREFIX.items() if img.name.startswith(k)), TEX_MAX)
         if max(img.size) > cap:
@@ -51,7 +56,7 @@ def texture_budget():
     return done
 
 
-def run():
+def run(output=OUT):
     texture_budget()
     lb = bpy.data.objects.get("Light_DeskLamp")
     b = None if (lb and lb.get("manual")) else lamp_bulb()
@@ -67,12 +72,12 @@ def run():
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         bpy.ops.export_scene.gltf(
-            filepath=OUT, export_format="GLB", use_active_scene=True, use_visible=False,
+            filepath=output, export_format="GLB", use_active_scene=True, use_visible=False,
             export_cameras=False, export_lights=False, export_apply=True, export_extras=True,
             export_image_format="WEBP", export_image_quality=80,
             export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
             export_yup=True)
     warnings = sorted({l.strip() for l in buf.getvalue().splitlines() if "WARNING" in l and "More than one shader node" not in l})
-    res = validate(OUT)
+    res = validate(output)
     res["warnings"] = warnings
     return res

@@ -1,5 +1,7 @@
 import { MORSE, norm, pretty } from '../game/morse';
-import { keywordDecode, shift, type LiveSignal } from '../game/signals';
+import { bookLetters, keywordDecode, readBookCode, shift, type LiveSignal } from '../game/signals';
+import { almanac } from '../game/workbench';
+import { morseTable } from './MorseCard';
 import senders from '../data/senders.json';
 
 export interface DecoderState {
@@ -10,6 +12,8 @@ export interface DecoderState {
   complete: boolean;
   reply?: string;
   postscript?: string;
+  decoderLevel?: number;
+  morsePinned?: boolean;
 }
 
 /**
@@ -29,6 +33,7 @@ export class Decoder {
   onHint?: (sig: LiveSignal) => string | null;
   onSavePartial?: (sig: LiveSignal, text: string) => void;
   onReply?: (sig: LiveSignal, option: string) => string | undefined;
+  onToggleMorse?: () => boolean;
   onClose?: () => void;
 
   constructor(parent: HTMLElement) {
@@ -108,6 +113,11 @@ export class Decoder {
       rx.innerHTML = `<div class="ls-term__ct">${this.sig.received}</div>`;
     } else if (d.kind === 'pattern') {
       rx.innerHTML = `<div class="ls-term__ct">${this.sig.received}</div><div class="dim">${d.pattern?.question ?? ''}</div>`;
+      if (this.st.decoderLevel && d.pattern?.mode === 'binary') {
+        const analysis = document.createElement('div');
+        analysis.textContent = 'Analyzer · ' + this.sig.received.split(/\s+/).map((group) => parseInt(group, 2)).join(' · ');
+        rx.append(analysis);
+      }
     } else {
       rx.innerHTML = `<span class="dim">no text in this one. Watch the waterfall on the TV (lower half) while it plays.</span>`;
     }
@@ -117,9 +127,14 @@ export class Decoder {
     const sig = this.sig!;
     const st = this.st!;
     const d = sig.def;
+    const canPinMorse = d.kind === 'morse' || d.kind === 'coords';
     const who = (senders.senders as Record<string, { name: string }>)[st.complete ? d.sender : 'unknown']?.name ?? 'unknown';
     const tools =
-      d.kind === 'cipher'
+      d.cipher?.type === 'book'
+        ? `<div class="ls-term__tool"><div>Station almanac · line.letter (letters only)</div>
+            <ol>${almanac.map((line) => `<li title="${bookLetters(line)}">${line}</li>`).join('')}</ol>
+            <button type="button" class="ls-term__book">read indexed letters</button><div class="ls-term__preview"></div></div>`
+        : d.kind === 'cipher'
         ? d.cipher?.type === 'shift'
           ? `<div class="ls-term__tool"><label>shift wheel <input type="range" min="0" max="25" value="0" class="ls-term__shift"><output>0</output></label>
              <div class="ls-term__preview"></div><button type="button" class="ls-term__use">use this reading</button></div>`
@@ -127,10 +142,11 @@ export class Decoder {
              <div class="ls-term__alpha"></div><div class="ls-term__preview"></div><button type="button" class="ls-term__use">use this reading</button></div>`
         : '';
     this.root.innerHTML = `
-      <div class="ls-term__panel">
+      <div class="ls-term__layout"><div class="ls-term__panel">
         <header><span>DECODER · ${d.freq.toFixed(3)} MHz · ${d.kind.toUpperCase()}</span><span>from: ${who}</span></header>
         <div class="ls-term__bar"><i></i></div>
         <div class="ls-term__rx"></div>
+        ${canPinMorse ? `<button class="ls-term__morse-toggle" type="button" aria-expanded="${!!st.morsePinned}">Morse card</button>` : ''}
         ${tools}
         <label class="ls-term__label">${st.complete ? 'decoded' : d.kind === 'pattern' ? 'your answer' : 'your transcript'}</label>
         <textarea class="ls-term__in" rows="2" spellcheck="false" ${st.complete ? 'readonly' : ''}></textarea>
@@ -143,10 +159,18 @@ export class Decoder {
           <button type="button" class="ls-term__close">close <kbd>Esc</kbd></button>
           <button type="button" class="ls-term__check" ${st.complete ? 'disabled' : ''}>check</button>
         </footer>
-      </div>`;
+      </div>${canPinMorse ? `<aside class="ls-morse-paper" ${st.morsePinned ? '' : 'hidden'}><h2>International Morse</h2>${morseTable()}</aside>` : ''}</div>`;
     this.renderRx();
     this.tick();
     const input = this.root.querySelector<HTMLTextAreaElement>('.ls-term__in')!;
+    const morseToggle = this.root.querySelector<HTMLButtonElement>('.ls-term__morse-toggle');
+    const morseCard = this.root.querySelector<HTMLElement>('.ls-morse-paper');
+    morseToggle?.addEventListener('click', () => {
+      st.morsePinned = this.onToggleMorse?.() ?? !st.morsePinned;
+      if (morseCard) morseCard.hidden = !st.morsePinned;
+      morseToggle.setAttribute('aria-expanded', String(st.morsePinned));
+      if (!st.complete) input.focus();
+    });
     input.value = st.transcript;
     const result = this.root.querySelector<HTMLElement>('.ls-term__result')!;
     if (st.complete) result.innerHTML = `<span class="ok">✓ logged</span> ${d.story}`;
@@ -176,7 +200,7 @@ export class Decoder {
 
     const preview = this.root.querySelector<HTMLElement>('.ls-term__preview');
     const updatePreview = () => {
-      if (!preview) return;
+      if (!preview || d.cipher?.type === 'book') return;
       const ct = sig.received;
       preview.textContent =
         this.st!.progress < 1 ? '' : d.cipher?.type === 'shift' ? shift(ct, -this.shiftK) : this.keyword ? keywordDecode(ct, this.keyword) : ct;
@@ -195,6 +219,9 @@ export class Decoder {
       updatePreview();
     });
     updatePreview();
+    this.root.querySelector('.ls-term__book')?.addEventListener('click', () => {
+      if (st.progress >= 1 && preview) preview.textContent = readBookCode(sig.received);
+    });
     this.root.querySelector('.ls-term__use')?.addEventListener('click', () => {
       if (preview?.textContent) input.value = preview.textContent;
     });

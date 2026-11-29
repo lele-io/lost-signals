@@ -17,6 +17,9 @@ import senders from '../data/senders.json';
 import radioConfig from '../data/radio.json';
 import { settings } from '../settings/settings';
 import { clearWeather, dailySet, DAY_MS, localDay } from './daily';
+import { antennaLimits, cosmetics, equipment, level, watchStreak } from './workbench';
+import { Workbench } from '../ui/Workbench';
+import { skyWatch, startSkyWatch } from './skyEvents';
 
 export interface SessionDeps {
   world: World;
@@ -27,6 +30,7 @@ export interface SessionDeps {
   console: Console3D;
   ui: HTMLElement;
   goSeated: () => void;
+  canDecode: () => boolean;
 }
 
 /** How many story signals can be on the band at once. */
@@ -43,6 +47,8 @@ export class Session {
   private rx = new Map<string, number>(); // reception progress per signal (this session)
   private decoder: Decoder;
   private map: StarMap;
+  private workbench: Workbench;
+  private observation: THREE.Sprite | null = null;
   private offLock: () => void;
   private onKey: (e: KeyboardEvent) => void;
   private dishAnim: { t: number; from: THREE.Quaternion; to: THREE.Quaternion; id: string; dir: THREE.Vector3 } | null = null;
@@ -52,14 +58,20 @@ export class Session {
   private clockSecond = -1;
   private activeDecoderId: string | null = null;
   private weather: typeof clearWeather | null = null;
-  private readonly cloudPreview = new URLSearchParams(location.search).get('event') === 'cloudy';
+  private readonly eventPreview = new URLSearchParams(location.search).get('event');
+  private readonly cloudPreview = this.eventPreview === 'cloudy';
+  private skyKey: string | null = null;
   private offSettings: () => void;
 
   constructor(readonly data: SaveData, protected deps: SessionDeps) {
     this.decoder = new Decoder(deps.ui);
     this.map = new StarMap(deps.ui);
+    this.workbench = new Workbench(deps.ui, data);
+    this.workbench.onBuy = (id) => this.buyUpgrade(id);
+    this.workbench.onEquip = (index) => this.equipFinish(index);
     this.decoder.onCheck = (sig, text) => this.check(sig, text);
     this.decoder.onHint = (sig) => this.hint(sig);
+    this.decoder.onToggleMorse = () => this.toggleMorse();
     this.decoder.onReply = (sig, option) => {
       this.refreshBand();
       return this.reply(sig.def, option, new Date());
@@ -72,6 +84,7 @@ export class Session {
     };
     this.map.onPlot = (id, ra, dec) => this.plot(id, ra, dec);
     this.map.onDish = (id) => this.pointDish(id);
+    this.map.onObserve = (id) => this.observe(id);
     this.offLock = deps.console.radio.on((ev) => {
       if (ev.type !== 'lock') return;
       const sig = this.lives.get(ev.signal.id);
@@ -80,7 +93,12 @@ export class Session {
       if (!e.complete) deps.hud.toast(`Locked on ${sig.def.freq.toFixed(3)} MHz. Press Enter to open the decoder.`, 4.5);
     });
     this.onKey = (e) => {
-      if (e.key !== 'Enter' || this.overlayOpen || e.repeat) return;
+      if (this.observation && e.key === 'Escape') {
+        this.stopObservation();
+        this.deps.goSeated();
+        return;
+      }
+      if (e.key !== 'Enter' || !this.deps.canDecode() || e.repeat) return;
       const target = this.focusSignal();
       if (target) {
         e.preventDefault();
@@ -89,13 +107,60 @@ export class Session {
     };
     window.addEventListener('keydown', this.onKey);
     this.applyToRadio();
+    this.applyEquipment();
     deps.console.radio.resetLock();
     this.offSettings = settings.subscribe(() => this.syncSchedule(new Date()));
     this.syncSchedule(new Date());
   }
 
   get overlayOpen() {
-    return this.decoder.isOpen || this.map.isOpen || !!this.dishAnim;
+    return this.decoder.isOpen || this.map.isOpen || this.workbench.isOpen || !!this.dishAnim || !!this.observation;
+  }
+
+  get isObserving() { return !!this.observation; }
+  get observingSource() { return this.observation?.name; }
+  get hasSkyEvent() { return !!this.skyKey; }
+  get morsePinned() { return !!this.data.progress.flags['desk:morse']; }
+
+  toggleMorse() {
+    this.data.progress.flags['desk:morse'] = !this.morsePinned;
+    this.save();
+    return this.morsePinned;
+  }
+
+  openWorkbench() {
+    if (!this.overlayOpen) this.workbench.show();
+  }
+
+  private applyEquipment() {
+    const antenna = level(this.data, 'antenna');
+    const receiver = this.deps.console.radio;
+    receiver.band.max = antennaLimits[antenna];
+    receiver.coarse = THREE.MathUtils.clamp(receiver.coarse, receiver.band.min, receiver.band.max);
+    receiver.filterUpgrade = level(this.data, 'filter');
+    const finish = cosmetics[this.data.progress.upgrades.finish] ?? cosmetics[0];
+    this.deps.world.stationModel.applyEquipment(antenna, finish);
+    this.deps.world.moonLight.shadow.needsUpdate = true;
+  }
+
+  private buyUpgrade(id: string) {
+    const installed = level(this.data, id);
+    const next = equipment.find((item) => item.id === id)?.levels[installed];
+    if (!next || this.data.progress.parts < next.cost) return;
+    this.data.progress.parts -= next.cost;
+    this.data.progress.upgrades[id] = installed + 1;
+    this.applyEquipment();
+    this.refreshBand();
+    this.save();
+    audio.click(0.5, 0.8);
+  }
+
+  private equipFinish(index: number) {
+    const finish = cosmetics[index];
+    if (!finish || watchStreak(this.data) < finish.streak) return;
+    this.data.progress.upgrades.finish = index;
+    this.applyEquipment();
+    this.save();
   }
 
   // ------------------------------------------------------------ radio <-> save
@@ -131,8 +196,9 @@ export class Session {
 
   private storyOnAir(now: Date): StoryDef[] {
     const today = localDay(now);
-    return STORY.filter((d) => {
+    const unlocked = STORY.filter((d) => {
       if (this.solved(d.id)) return false;
+      if (Object.entries(d.equipment ?? {}).some(([id, required]) => level(this.data, id) < required)) return false;
       if (Object.entries(d.requires ?? {}).some(([flag, value]) => !!this.data.progress.flags[flag] !== value)) return false;
       if (!d.after) return true;
       const prerequisite = this.data.log.find((entry) => entry.complete && entry.id === d.after);
@@ -146,7 +212,11 @@ export class Session {
       }
       ready.setDate(ready.getDate() + d.daysAfter);
       return today >= localDay(ready);
-    }).slice(0, MAX_ON_AIR);
+    });
+    return [
+      ...unlocked.filter((d) => !d.equipment).slice(0, MAX_ON_AIR),
+      ...unlocked.filter((d) => d.equipment),
+    ];
   }
 
   refreshBand() {
@@ -173,6 +243,17 @@ export class Session {
       if (day.day >= localDay(deadline)) this.reply(d, d.reply.fallback.id, null);
     }
     const defs = [...this.storyOnAir(now), ...day.regular.filter((d) => !this.solved(d.id))];
+    const watch = systems.skyEvents ? skyWatch(now, this.eventPreview) : undefined;
+    const skyKey = watch?.active ? watch.key : null;
+    if (this.skyKey !== skyKey) {
+      if (this.skyKey) this.deps.world.sky.clearWatch();
+      this.skyKey = skyKey;
+      if (watch?.active) {
+        startSkyWatch(this.deps.world.sky, watch.event.id, watch.seconds);
+        this.deps.hud.toast(`${watch.event.name} · look to the window`, 6);
+      }
+    }
+    if (watch?.signal && !this.solved(watch.signal.id)) defs.push(watch.signal);
     const { start, end } = day.window;
     const timedOnAir = now.getHours() >= start && now.getHours() < end;
     if (systems.timedSignals && timedOnAir && !this.solved(day.timed.id)) defs.push(day.timed);
@@ -217,6 +298,7 @@ export class Session {
       status.push(this.solved(day.timed.id) ? 'Scheduled broadcast logged' :
         timedOnAir ? `Scheduled broadcast on air until ${end}:00 local` : `Scheduled broadcast ${hours}`);
     }
+    if (watch?.label) status.push(watch.label);
     this.deps.hud.daily = status.join('  ·  ');
     // Keep a completed transmission playing until its decoder is closed.
     const open = this.activeDecoderId && this.lives.get(this.activeDecoderId);
@@ -226,7 +308,8 @@ export class Session {
     }
     const old = new Map(radio.signals.map((signal) => [signal.id, signal]));
     const next = new Map<string, LiveSignal>();
-    const boost = (sender: string) => (this.data.progress.flags[`dish:${sender}`] ? DISH_BOOST : 1);
+    const antenna = level(this.data, 'antenna');
+    const boost = (sender: string) => (this.data.progress.flags[`dish:${sender}`] ? DISH_BOOST + antenna * 0.08 : 1);
     radio.signals = defs.map((d): SignalDef => {
       const l = this.lives.get(d.id) ?? live(d);
       next.set(d.id, l);
@@ -266,6 +349,8 @@ export class Session {
       progress: e.complete ? 1 : this.rx.get(sig.def.id) ?? 0,
       transcript: e.transcript, hintsUsed: e.hintsUsed, complete: e.complete,
       reply: this.sentReply(sig.def), postscript: this.endingText(sig.def),
+      decoderLevel: level(this.data, 'decoder'),
+      morsePinned: this.morsePinned,
     };
     this.activeDecoderId = sig.def.id;
     this.decoderState = st;
@@ -374,12 +459,55 @@ export class Session {
     const all = this.mapSources();
     this.map.sources = all;
     this.map.pending = all.filter((s) => !s.plotted);
+    this.map.canObserve = level(this.data, 'telescope') > 0;
     this.map.show();
+  }
+
+  private observe(id: string) {
+    const source = this.mapSources().find((s) => s.id === id && s.confirmed);
+    const telescope = this.deps.world.stationModel.objects.get('Telescope');
+    if (!source || !telescope || !level(this.data, 'telescope')) return;
+    const lst = localSiderealTime(this.deps.world.sky.timeOverride ?? new Date());
+    const direction = raDecToEq(source.ra, source.dec).applyMatrix3(eqFromWorld(lst).transpose());
+    if (direction.y < 0.07) {
+      this.deps.hud.toast('That source is below the telescope’s horizon. Try again later.');
+      return;
+    }
+    const eye = new THREE.Box3().setFromObject(telescope).getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, 0.4, 0));
+    const patch = document.createElement('canvas');
+    patch.width = patch.height = 128;
+    const brush = patch.getContext('2d')!;
+    const glow = brush.createRadialGradient(64, 64, 1, 64, 64, 60);
+    glow.addColorStop(0, '#e1fff8');
+    glow.addColorStop(0.12, '#74d6d9cc');
+    glow.addColorStop(0.5, '#76abfa42');
+    glow.addColorStop(1, '#76abfa00');
+    brush.fillStyle = glow;
+    brush.fillRect(0, 0, 128, 128);
+    const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(patch), depthWrite: false, blending: THREE.AdditiveBlending });
+    this.observation = new THREE.Sprite(material);
+    this.observation.name = source.label;
+    this.observation.position.copy(eye).addScaledVector(direction, 850);
+    this.observation.scale.setScalar(15);
+    this.deps.world.scene.add(this.observation);
+    this.deps.goSeated();
+    this.deps.rig.zoom = 1;
+    this.deps.rig.add({ name: 'optics', position: eye, target: eye.clone().add(direction), fov: 14, yawRange: 0, pitchRange: 0 });
+    this.deps.rig.go('optics', 1.8, true);
+    this.deps.hud.toast(`Telescope · ${source.label}`);
+  }
+
+  private stopObservation() {
+    if (!this.observation) return;
+    this.observation.removeFromParent();
+    this.observation.material.map?.dispose();
+    this.observation.material.dispose();
+    this.observation = null;
   }
 
   private plot(id: string, ra: number, dec: number): boolean {
     const d = STORY.find((s) => s.id === id);
-    if (!d?.coords) return false;
+    if (!d?.coords || !this.solved(id) || this.data.stars.plotted.includes(id)) return false;
     const a = raDecToEq(ra, dec), b = raDecToEq(d.coords.ra, d.coords.dec);
     const deg = (Math.acos(Math.min(1, a.dot(b))) * 180) / Math.PI;
     if (deg > 2.5) return false;
@@ -397,7 +525,7 @@ export class Session {
   private pointDish(id: string) {
     const d = STORY.find((s) => s.id === id);
     const dish = this.deps.world.stationModel.objects.get('Dish');
-    if (!d?.coords || !dish) return;
+    if (!d?.coords || !dish || !this.data.stars.plotted.includes(id) || this.data.stars.confirmed.includes(id)) return;
     // world direction of the source right now
     const lst = localSiderealTime(this.deps.world.sky.timeOverride ?? new Date());
     const M = eqFromWorld(lst);
@@ -423,6 +551,7 @@ export class Session {
     const qTilt = new THREE.Quaternion().setFromAxisAngle(right, -THREE.MathUtils.degToRad(Math.min(25, alt * 0.35)));
     const to = qTilt.multiply(qYaw).multiply(q0.clone());
     this.dishAnim = { t: -1.6, from: dish.quaternion.clone(), to, id, dir: aimDir };
+    this.deps.goSeated();
     this.deps.rig.go('roof', 1.6, true);
     this.startMotor(dish);
   }
@@ -570,6 +699,7 @@ export class Session {
       const k = THREE.MathUtils.clamp(a.t / 3.2, 0, 1);
       const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       dish.quaternion.slerpQuaternions(a.from, a.to, e);
+      if (a.t <= 3.2 + dt) this.deps.world.moonLight.shadow.needsUpdate = true;
       if (this.motor && audio.ctx) this.motor.gain.gain.setTargetAtTime(k > 0 && k < 1 ? 0.12 : 0, audio.ctx.currentTime, 0.08);
       if (a.t >= 3.2 && !this.beam) this.finishDish(a.id, a.dir);
       if (this.beam) {
@@ -581,6 +711,7 @@ export class Session {
         if (this.beam) {
           this.beam.removeFromParent();
           this.beam.geometry.dispose();
+          (this.beam.material as THREE.Material).dispose();
           this.beam = null;
         }
         this.motor?.osc.stop();
@@ -596,10 +727,19 @@ export class Session {
     this.offLock();
     window.removeEventListener('keydown', this.onKey);
     this.decoder.dispose();
+    this.workbench.dispose();
+    this.stopObservation();
+    this.motor?.osc.stop();
+    if (this.beam) {
+      this.beam.removeFromParent();
+      this.beam.geometry.dispose();
+      (this.beam.material as THREE.Material).dispose();
+    }
     this.deps.hud.daily = '';
+    if (this.skyKey) this.deps.world.sky.clearWatch();
     this.deps.world.setWeather(this.cloudPreview ? 0.8 : clearWeather.clouds, 0);
     this.deps.console.radio.weatherNoise = 0;
-    this.map.close();
+    this.map.dispose();
   }
 }
 

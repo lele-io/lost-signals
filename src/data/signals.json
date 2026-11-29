@@ -309,6 +309,80 @@
       "reward": 2,
       "ending": "The Next Watch",
       "missedUrgent": "You keep the gap in the watch schedule where the lost call used to be."
+    },
+    {
+      "id": "field-pulses",
+      "sender": "chorus",
+      "kind": "pattern",
+      "after": "chorus-1",
+      "equipment": {
+        "antenna": 1,
+        "decoder": 1
+      },
+      "freq": 32.42,
+      "bandwidthKhz": 3.5,
+      "strength": 0.76,
+      "toneHz": 940,
+      "text": "HOLD",
+      "pattern": {
+        "mode": "binary",
+        "word": "HOLD",
+        "question": "Read five pulses per letter. A starts at 1."
+      },
+      "hints": [
+        "The pattern analyzer can count the binary values.",
+        "The first two values are 8 and 15.",
+        "The word is H O L _ ."
+      ],
+      "story": "The Chorus is holding an empty band open for callers beyond the ridge.",
+      "reward": 4
+    },
+    {
+      "id": "field-whisper",
+      "sender": "lantern",
+      "kind": "morse",
+      "after": "lantern-2",
+      "equipment": {
+        "filter": 2
+      },
+      "freq": 5.813,
+      "bandwidthKhz": 3.6,
+      "strength": 0.57,
+      "toneHz": 630,
+      "wpm": 11,
+      "text": "A LIGHT UNDER SNOW",
+      "hints": [
+        "Switch on BFO and FLT and narrow both filters around the tone.",
+        "Use the Morse card. The first two words are A LIGHT.",
+        "The last two words are UNDER SNOW."
+      ],
+      "story": "Under a buried ridge station, a battery still powers a single lamp.",
+      "reward": 4
+    },
+    {
+      "id": "field-almanac",
+      "sender": "wren",
+      "kind": "cipher",
+      "after": "wren-1",
+      "equipment": {
+        "antenna": 2,
+        "decoder": 2
+      },
+      "freq": 41.716,
+      "bandwidthKhz": 4,
+      "strength": 0.78,
+      "toneHz": 810,
+      "text": "KEEP THE GATE AJAR",
+      "cipher": {
+        "type": "book"
+      },
+      "hints": [
+        "Each pair selects a line and then a letter from the station almanac.",
+        "Ignore spaces and punctuation when counting letters.",
+        "Use read indexed letters to see Wren?s message."
+      ],
+      "story": "Wren hid borrowed words in the old almanac, hoping another operator would find them.",
+      "reward": 6
     }
   ]
 }

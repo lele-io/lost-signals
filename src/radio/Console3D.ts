@@ -31,7 +31,7 @@ export class Console3D {
   private waterfall = document.createElement('canvas');
   private keyDown = false;
   private sidetone: { osc: OscillatorNode; gain: GainNode } | null = null;
-  private frame = 0;
+  private lastScreenFrame = -Infinity;
   private wfTick = false;
   private switchCount = 0;
   /** controls owned by the game (e.g. the notebook) that survive a re-attach */
@@ -222,10 +222,10 @@ export class Console3D {
 
   private needle = 0;
 
-  update(dt: number, t: number) {
+  update(dt: number, t: number, audible = true, screensVisible = true) {
     const r = this.radio;
     r.step(dt, t);
-    this.sound.update();
+    this.sound.update(audible);
 
     // controls follow the model
     const dialAngle = -((r.coarse - r.band.min) / r.band.mhzPerTurn) * Math.PI * 2;
@@ -260,8 +260,9 @@ export class Console3D {
     this.specMat.uniforms.uPower.value = this.oscMat.uniforms.uPower.value;
     this.screenLight.intensity = 0.25 * this.oscMat.uniforms.uPower.value;
 
-    // redraw screens at ~30 Hz
-    if ((this.frame++ & 1) === 0) {
+    // Updating CRT textures is unnecessary when the camera is away from the desk.
+    if (screensVisible && t - this.lastScreenFrame >= 0.032) {
+      this.lastScreenFrame = t;
       this.drawScope(t);
       this.drawSpectrum(t);
     }

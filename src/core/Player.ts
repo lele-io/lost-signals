@@ -1,11 +1,60 @@
 import * as THREE from 'three';
 
-/** Axis-aligned obstacle footprint in world XZ. */
+/** Convex footprint of an individual prop at walking height. */
 interface Box2 {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
+  hull: THREE.Vector2[];
+}
+
+function footprint(object: THREE.Object3D, floorY: number): Box2 | undefined {
+  const points: THREE.Vector2[] = [];
+  const point = new THREE.Vector3();
+  object.updateWorldMatrix(true, true);
+  object.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || child.name.endsWith('_outline')) return;
+    const vertices = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < vertices.count; i++) {
+      point.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld);
+      if (point.y >= floorY - 0.05 && point.y <= floorY + 1.25) points.push(new THREE.Vector2(point.x, point.z));
+    }
+  });
+  if (points.length < 3) return;
+  points.sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (sorted: THREE.Vector2[]) => {
+    const edge: THREE.Vector2[] = [];
+    for (const p of sorted) {
+      while (edge.length >= 2) {
+        const a = edge[edge.length - 2], b = edge[edge.length - 1];
+        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 1e-7) break;
+        edge.pop();
+      }
+      edge.push(p);
+    }
+    return edge.slice(0, -1);
+  };
+  const minX = points[0].x, maxX = points[points.length - 1].x;
+  const lower = half(points);
+  const hull = lower.concat(half(points.reverse()));
+  if (hull.length < 3) return;
+  return { minX, maxX, minZ: Math.min(...hull.map((p) => p.y)), maxZ: Math.max(...hull.map((p) => p.y)), hull };
+}
+
+function overlaps(b: Box2, x: number, z: number, radius: number) {
+  if (x < b.minX - radius || x > b.maxX + radius || z < b.minZ - radius || z > b.maxZ + radius) return false;
+  let inside = true;
+  for (let i = 0; i < b.hull.length; i++) {
+    const a = b.hull[i], next = b.hull[(i + 1) % b.hull.length];
+    const dx = next.x - a.x, dz = next.y - a.y;
+    const ox = x - a.x, oz = z - a.y;
+    if (dx * oz - dz * ox < 0) inside = false;
+    const along = THREE.MathUtils.clamp((ox * dx + oz * dz) / (dx * dx + dz * dz), 0, 1);
+    if ((ox - along * dx) ** 2 + (oz - along * dz) ** 2 < radius ** 2) return true;
+  }
+  return inside;
 }
 
 /**
@@ -15,6 +64,7 @@ interface Box2 {
  */
 export class Player {
   active = false;
+  controlsEnabled = true;
   readonly pos = new THREE.Vector3();
   yaw = 0;
   pitch = 0;
@@ -25,7 +75,7 @@ export class Player {
   private roomRadius = 2.4;
   private eye = 1.62;
   private floorY = 0;
-  private radius = 0.24;
+  private radius = 0.19;
   private blend = 1;
   private blendFrom = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 55 };
   private bob = 0;
@@ -33,7 +83,7 @@ export class Player {
 
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (!this.active) return;
+      if (!this.active || !this.controlsEnabled) return;
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -42,7 +92,7 @@ export class Player {
       if (this.active && document.pointerLockElement !== dom) dom.requestPointerLock?.();
     });
     document.addEventListener('mousemove', (e) => {
-      if (!this.active || document.pointerLockElement !== dom) return;
+      if (!this.active || !this.controlsEnabled || document.pointerLockElement !== dom) return;
       this.yaw -= e.movementX * 0.0022;
       this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - e.movementY * 0.0022));
     });
@@ -57,10 +107,7 @@ export class Player {
     this.center.copy(center);
     this.floorY = floorY;
     this.roomRadius = radius;
-    this.obstacles = solids.map((o) => {
-      const b = new THREE.Box3().setFromObject(o);
-      return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
-    });
+    this.obstacles = solids.map((object) => footprint(object, floorY)).filter((box) => box !== undefined);
   }
 
   /** Stand up at `at` (floor point, world) looking toward `lookAt`, easing from the current camera. */
@@ -98,6 +145,7 @@ export class Player {
 
   update(dt: number) {
     if (!this.active) return;
+    if (!this.controlsEnabled) this.keys.clear();
     const k = this.keys;
     let f = 0, s = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) f += 1;
@@ -132,9 +180,13 @@ export class Player {
   }
 
   private move(dx: number, dz: number) {
-    // move per axis so we slide along obstacles
-    this.tryMove(dx, 0);
-    this.tryMove(0, dz);
+    // Small steps prevent tunneling and let the player slide past diagonal furniture.
+    const steps = Math.ceil(Math.hypot(dx, dz) / 0.06);
+    for (let i = 0; i < steps; i++) {
+      if (this.tryMove(dx / steps, dz / steps)) continue;
+      this.tryMove(dx / steps, 0);
+      this.tryMove(0, dz / steps);
+    }
   }
 
   private tryMove(dx: number, dz: number) {
@@ -142,11 +194,12 @@ export class Player {
     const r = this.radius;
     // round wall
     const ox = nx - this.center.x, oz = nz - this.center.z;
-    if (Math.hypot(ox, oz) > this.roomRadius - r) return;
+    if (Math.hypot(ox, oz) > this.roomRadius - r) return false;
     for (const b of this.obstacles) {
-      if (nx > b.minX - r && nx < b.maxX + r && nz > b.minZ - r && nz < b.maxZ + r) return;
+      if (overlaps(b, nx, nz, r)) return false;
     }
     this.pos.x = nx;
     this.pos.z = nz;
+    return true;
   }
 }

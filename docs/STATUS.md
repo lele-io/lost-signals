@@ -13,9 +13,9 @@
 | 8 | Star map + roof dish sequence | done |
 | 9 | Daily system: seeded daily signals, urgent/timed signals, weather | implemented |
 | 10 | Story + replies, branching, endings | implemented |
-| 11 | Upgrades + cosmetics with model tiers | not started (`progress.parts` is already earned) |
-| 12 | Sky events (hooks exist in Sky.ts; `?event=`) | not started as gameplay |
-| 13 | Polish: audio mix, loading/title, performance | title screen done; rest later |
+| 11 | Upgrades + cosmetics with model tiers | implemented |
+| 12 | Dated sky events and event transmissions | implemented |
+| 13 | Audio, loading/title, room usability, and performance pass | implemented |
 
 ## How a play session works now
 Title → slot → seated at the desk. Story signals (`src/data/signals.json`) unlock in a
@@ -37,15 +37,55 @@ after the branch transmission is logged. Missing an urgent carrier can change th
 text without gating a route. Daily content is in `src/data/daily.json` and story content
 is in `src/data/signals.json`. Both use the existing v1 save fields.
 
+## Equipment and room
+
+- **U** opens the workbench. The antenna progresses through 30, 36, and 44 MHz
+  with visibly different roof dish finishes and sizes. Filters reduce the noise
+  floor with FLT enabled. The decoder adds a pattern analyzer and a book reader,
+  and upgraded gear unlocks three optional signals. After buying the eyepiece,
+  use **Observe** on a confirmed star-map source while it is above the horizon.
+- The lamp finishes unlock after 2 and 4 consecutive dates with a daily signal
+  logged. The best streak is calculated from the log, so unlocks survive gaps.
+- **C** takes you to the relocated corkboard from a seated view. The frame and
+  its mounts are part of the exported Blender station. The bed uses the same
+  palette as the room, with a plaid quilt and a nearby lantern.
+- **H** or the Morse card button pins a reference on the desk. You can also pin
+  it from the notebook’s Morse tab or the decoder. The card stays visible beside
+  Morse and coordinate transcripts while you type and is remembered per slot.
+- Walking uses prop-shaped footprints and a rounded player radius. Controls,
+  the notebook, and the kettle have a soft edge highlight at the desk.
+
+## Events and presentation
+
+Sky events are seeded per local date. The HUD shows the scheduled window when
+one is due. Auroras and transits can carry extra signals. The optional system
+toggle applies to the visual event, event carrier, and score variation together.
+Wind and heater audio respond to the room and weather, and the kettle is spatial.
+
+Boot shows progress for the station and console and offers a reload on failure.
+Static light shadow maps are reused and the CRTs skip canvas uploads when out of
+view. The Draco/WebP station is about 5.7 MB. Desktop hardware performance and
+the 45–60 minute daily playtime target still need a playtest on the target setup.
+
 ## Known issues / rough edges
 - Console A part cuts are from an AI mesh: edges are slightly jagged up close.
 - The dish's facing is inferred from its geometry; slews correctly in tests but the mount
   only tilts a little (it's a single mesh).
-- Desk props are AI-generated/sourced at mixed densities (25–50k faces each); fine at 60 fps
-  on the dev machine, worth a perf pass in milestone 13.
-- Walking: furniture collision uses bounding boxes (desk/bed/stove/bookshelf/ladder/chair).
+- Furniture collision uses a convex footprint per prop. An open-backed prop is
+  still solid within that footprint.
 - Spectrogram pictures need audio running for the real analyser; without audio a synthetic
   fallback draws them.
 
-## Next steps
-Milestone 11: spend parts on antenna tiers (band range), filters, decoder modules.
+## Release checks
+
+Run `npm run build` and see `CLAUDE.md` for the browser controls, debug hooks,
+calendar testing, and station export command. Chromium coverage included the
+cabinet and bed clearance, the desk and decoder Morse card, workbench price
+and save persistence, the almanac transmission, the telescope, and the event
+toggle. A calendar check exercised opening and closing times for all five sky
+events. Browser tests used software WebGL and stubbed Google Fonts requests.
+The room also has a Blender background render because the live Blender
+connector could not establish a session.
+
+Screenshots and the local browser harnesses are in `.playwright-mcp/`. Look
+for `finish-*.png`, `finish-check.cjs`, and `final-room-check.cjs`.

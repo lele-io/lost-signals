@@ -1,5 +1,6 @@
 import signalData from '../data/signals.json';
 import { keying, keyAt, type Keying } from './morse';
+import { almanac } from './workbench';
 
 export type Kind = 'morse' | 'cipher' | 'pattern' | 'coords' | 'image';
 
@@ -10,6 +11,7 @@ export interface StoryDef {
   after?: string;
   daysAfter?: number;
   requires?: Record<string, boolean>;
+  equipment?: Record<string, number>;
   reply?: { prompt: string; fallback?: { id: string; afterDays: number }; options: { id: string; text: string; silent?: boolean }[] };
   ending?: string;
   missedUrgent?: string;
@@ -20,7 +22,7 @@ export interface StoryDef {
   wpm?: number;
   text: string;
   answer?: string;
-  cipher?: { type: 'shift' | 'keyword'; key: number | string };
+  cipher?: { type: 'shift' | 'keyword' | 'book'; key?: number | string };
   pattern?: { mode: 'sequence' | 'binary'; groups?: number[]; word?: string; question: string };
   coords?: { ra: number; dec: number; label: string };
   image?: { word: string };
@@ -63,7 +65,25 @@ export function keywordDecode(text: string, keyword: string) {
 
 export function cipherText(d: StoryDef) {
   if (!d.cipher) return d.text;
+  if (d.cipher.type === 'book') {
+    const lines = almanac.map(bookLetters);
+    return d.text.toUpperCase().split(' ').map((word) => [...word].map((letter) => {
+      const line = lines.findIndex((text) => text.includes(letter));
+      return `${line + 1}.${lines[line].indexOf(letter) + 1}`;
+    }).join(' ')).join(' / ');
+  }
   return d.cipher.type === 'shift' ? shift(d.text, Number(d.cipher.key)) : keywordEncode(d.text, String(d.cipher.key));
+}
+
+export function bookLetters(line: string) {
+  return line.toUpperCase().replace(/[^A-Z]/g, '');
+}
+
+export function readBookCode(code: string) {
+  return code.split(' / ').map((word) => word.split(' ').map((pair) => {
+    const [line, letter] = pair.split('.').map(Number);
+    return bookLetters(almanac[line - 1] ?? '')[letter - 1] ?? '?';
+  }).join('')).join(' ');
 }
 
 // ---------------------------------------------------------------- pattern pulses

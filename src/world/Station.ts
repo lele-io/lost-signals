@@ -40,6 +40,10 @@ const TINTS: Record<string, { color?: string; mult?: number; emissive?: number }
   M_KettleMug: { color: '#e8dccb' },
   M_Notebook: { color: '#f0e2cc' },
   M_Backing: { color: '#0a0808' },
+  M_BedQuilt: { color: '#c3a6c2', mult: 0.78 },
+  M_BedFrame: { color: '#ad7965', mult: 0.80 },
+  M_BedCotton: { color: '#f4d5b1' },
+  M_BedPillow: { color: '#f5d9bc' },
 };
 
 /** Props that get an inverted-hull ink outline. */
@@ -89,12 +93,14 @@ export class Station {
   readonly corkboard = new CorkboardCanvas();
   private fairy = createFairyLights();
   private lanternLights: THREE.PointLight[] = [];
+  private dishScale?: THREE.Vector3;
 
   constructor() {
     this.root.name = 'Station';
     this.lamp = new THREE.SpotLight('#FFB066', 1.35, 7, 0.95, 0.85, 1.0);
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.set(1024, 1024);
+    this.lamp.shadow.autoUpdate = false;
     this.lamp.shadow.bias = -0.0012;
     this.lamp.shadow.normalBias = 0.02;
     this.lamp.shadow.camera.near = 0.1;
@@ -219,7 +225,7 @@ export class Station {
     ceiling.position.set(0, 2.9, 0.3);
     this.root.add(ceiling);
     // lanterns: small flickering warm lights + glowing glass
-    for (const name of ['Lantern_L', 'Lantern_R']) {
+    for (const name of ['Lantern_L', 'Lantern_R', 'Lantern_Bedside']) {
       const o = scene.getObjectByName(name);
       if (!o) continue;
       const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
@@ -310,6 +316,25 @@ export class Station {
       side: src.side,
     });
     return m;
+  }
+
+  applyEquipment(antenna: number, finish: { light: string; metal: string }) {
+    const dish = this.objects.get('Dish') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial> | undefined;
+    if (dish?.material.isMeshToonMaterial) {
+      this.dishScale ??= dish.scale.clone();
+      dish.scale.copy(this.dishScale).multiplyScalar([1, 1.12, 1.26][antenna]);
+      dish.material.color.set(['#c8c4d8', '#ffc28c', '#afdcff'][antenna]);
+      dish.material.emissive.set(['#000000', '#6d361d', '#2a466e'][antenna]);
+      dish.material.emissiveIntensity = antenna ? 0.32 : 0;
+    }
+    this.lamp.color.set(finish.light);
+    this.fill.color.set(finish.light === '#ffb066' ? '#ffb878' : finish.light);
+    (this.lampGlow.material as THREE.MeshBasicMaterial).color.set(finish.light === '#ffb066' ? '#ffd9a0' : finish.light).multiplyScalar(6);
+    const lamp = this.objects.get('DeskLamp');
+    lamp?.traverse((object) => {
+      const material = (object as THREE.Mesh).material as THREE.MeshToonMaterial | undefined;
+      if (material?.isMeshToonMaterial) material.color.set(finish.metal);
+    });
   }
 
   update(t: number) {

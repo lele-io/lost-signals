@@ -1,0 +1,23 @@
+﻿{
+  "events": [
+    { "id": "shower", "name": "Meteor shower", "chance": 0.09, "start": 19, "end": 23 },
+    { "id": "storm", "name": "Aurora storm", "chance": 0.08, "start": 18, "end": 23,
+      "signal": {
+        "sender": "chorus", "kind": "pattern", "freq": 29.43, "bandwidthKhz": 4, "strength": 0.85, "toneHz": 870,
+        "text": "IN PHASE", "pattern": { "mode": "binary", "word": "IN PHASE", "question": "Five pulses per letter. A is 1; 00000 is a gap." },
+        "hints": ["Long pulses are ones. The five places are worth 16, 8, 4, 2 and 1.", "01001 is 9, or I.", "The message starts IN P."],
+        "story": "The Chorus can hear one another clearly while the aurora is overhead.", "reward": 4
+      }
+    },
+    { "id": "comet", "name": "Comet watch", "chance": 0.045, "start": 20, "end": 24 },
+    { "id": "eclipse", "name": "Lunar eclipse", "chance": 0.025, "start": 19, "end": 22 },
+    { "id": "transit", "name": "Unidentified lunar transit", "chance": 0.01, "start": 21, "end": 24,
+      "signal": {
+        "sender": "wren", "kind": "image", "freq": 29.63, "bandwidthKhz": 4, "strength": 0.86, "toneHz": 1200,
+        "text": "SHADOW", "image": { "word": "SHADOW" },
+        "hints": ["Watch the lower screen, where the waterfall scrolls.", "Wren has painted six letters with sound.", "S H A D O _."],
+        "story": "Wren sketched the shape that passed in front of the moon.", "reward": 5
+      }
+    }
+  ]
+}

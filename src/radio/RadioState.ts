@@ -35,7 +35,8 @@ const smooth = (a: number, b: number, v: number) => {
  * Pure logic (no Three.js, no audio) so it can be tested and saved.
  */
 export class RadioState {
-  readonly band = radioCfg.band;
+  readonly band = { ...radioCfg.band };
+  filterUpgrade = 0;
   coarse = 7.0;          // MHz from the big dial
   fineKhz = 0;           // fine tune offset
   gain = 0.5;            // 0..1
@@ -157,6 +158,7 @@ export class RadioState {
     if (this.switches.filter) {
       const width = Math.max(60, this.highCutHz - this.lowCutHz);
       noise *= Math.min(1, Math.max(0.07, width / 3200));
+      noise *= 1 - this.filterUpgrade * 0.19;
       const inBand = this.tone > this.lowCutHz && this.tone < this.highCutHz;
       if (!inBand) sig *= 0.08;
     }

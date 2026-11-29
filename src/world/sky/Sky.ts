@@ -228,6 +228,15 @@ export class Sky {
     this.emit('transit');
   }
 
+  clearWatch() {
+    this.shower = null;
+    this.transit = null;
+    this.uniforms.uTransit.value = 0;
+    this.setAurora(1, 3);
+    this.setComet(null, undefined, 3);
+    this.setEclipse(0, 3);
+  }
+
   spawnMeteor(radiant?: THREE.Vector3) {
     const r = this.rnd;
     let start: THREE.Vector3;

@@ -16,9 +16,11 @@
   <body>
     <canvas id="scene"></canvas>
     <div id="ui"></div>
-    <div id="boot" aria-hidden="true">
+    <div id="boot">
       <div class="boot__title">Lost Signals</div>
-      <div class="boot__sub">warming up the receiver…</div>
+      <div class="boot__sub" role="status">Listening for the station…</div>
+      <progress class="boot__meter" max="100" value="0" aria-label="Loading station"></progress>
+      <button class="boot__retry" type="button" hidden>Reload station</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

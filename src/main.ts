@@ -12,29 +12,52 @@ import { Interaction } from './core/Interaction';
 import { Console3D } from './radio/Console3D';
 import { loadConsole } from './radio/consoleModels';
 import { audio } from './audio/AudioEngine';
+import { StationAudio } from './audio/StationAudio';
+import { skyWatch, startSkyWatch } from './game/skyEvents';
 import { Player } from './core/Player';
 import { Hud } from './ui/Hud';
 import { MainMenu } from './ui/MainMenu';
 import { NotebookReader } from './ui/NotebookReader';
+import { createMorseSheet, DeskMorseCard } from './ui/MorseCard';
 import { freshSave, saves, type SaveData } from './save/SaveStore';
 import { Session } from './game/Session';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLDivElement;
 const bootSub = document.querySelector('#boot .boot__sub') as HTMLElement | null;
+const bootMeter = document.querySelector<HTMLProgressElement>('#boot .boot__meter')!;
+const bootRetry = document.querySelector<HTMLButtonElement>('#boot .boot__retry')!;
+bootRetry.addEventListener('click', () => location.reload());
+const bootProgress = (message: string, percent: number) => {
+  if (bootSub && bootSub.textContent !== message) bootSub.textContent = message;
+  bootMeter.value = Math.max(bootMeter.value, percent);
+};
+const bootError = (message: string) => {
+  if (bootSub) bootSub.textContent = message;
+  bootMeter.hidden = true;
+  bootRetry.hidden = false;
+};
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 9000);
 
-const renderer = new Renderer(canvas, scene, camera);
+function createRenderer() {
+  try {
+    return new Renderer(canvas, scene, camera);
+  } catch (error) {
+    bootError('The station needs WebGL 2. Check that browser hardware acceleration is enabled.');
+    throw error;
+  }
+}
+const renderer = createRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 window.addEventListener('resize', () => renderer.setSize(window.innerWidth, window.innerHeight));
 
 const world = new World(scene, {
   onProgress: (p) => {
-    if (bootSub) bootSub.textContent = `warming up the receiver… ${Math.round(p * 100)}%`;
+    bootProgress('Loading the station…', p * 72);
   },
 });
 world.sky.bake(renderer.gl);
@@ -50,8 +73,19 @@ const player = new Player(camera, canvas);
 const hud = new Hud(ui);
 const title = new MainMenu(ui);
 const book = new NotebookReader(ui);
+const morseCard = new DeskMorseCard(ui);
+const morseSheet = createMorseSheet();
+world.stationModel.root.add(morseSheet);
+morseSheet.position.set(0.27, 0.785, -1.64);
+morseCard.onToggle = () => session?.toggleMorse();
+book.onPinMorse = () => {
+  if (session && !session.morsePinned) session.toggleMorse();
+  book.close();
+  sitDown();
+};
 const menu = new SettingsMenu(ui);
 const interaction = new Interaction(camera, canvas, ui);
+const stationAudio = new StationAudio();
 
 /** title = main menu over the sky; seated = at the desk viewpoints; walking = standing in the room */
 type Mode = 'title' | 'seated' | 'walking';
@@ -76,11 +110,8 @@ interaction.onDragChange = (d) => {
 
 // Scripted sky event triggers for testing: ?event=storm|shower|comet|eclipse|transit|cloudy
 const ev = params.get('event');
-if (ev === 'storm') world.sky.setAurora(2.2, 2);
-if (ev === 'shower') world.sky.startMeteorShower(120, 60);
-if (ev === 'comet') world.sky.setComet(new THREE.Vector3(-0.5, 0.45, -0.75), new THREE.Vector3(0.4, 0.8, 0), 1);
-if (ev === 'eclipse') world.sky.setEclipse(1, 2);
-if (ev === 'transit') world.sky.startTransit(30);
+const eventPreview = ev && settings.get().systems.skyEvents ? skyWatch(new Date(), ev) : undefined;
+if (eventPreview && !params.has('slot')) startSkyWatch(world.sky, eventPreview.event.id, eventPreview.seconds);
 if (ev === 'cloudy') world.sky.setCloudCover(0.8, 1);
 if (ev === 'noaurora') world.sky.setAurora(0, 0.1);
 
@@ -90,7 +121,11 @@ function startGame(slot: number, isNew: boolean) {
   const data: SaveData = (!isNew && saves.read(slot)) || freshSave(slot);
   if (isNew) saves.write(data);
   session?.dispose();
-  session = new Session(data, { world, rig, hud, book, interaction, console: consoleUi!, ui, goSeated: () => sitDown() });
+  session = new Session(data, {
+    world, rig, hud, book, interaction, console: consoleUi!, ui,
+    goSeated: () => sitDown(),
+    canDecode: () => mode === 'seated' && rig.name === 'desk' && !overlayOpen(),
+  });
   menu.inGame = true;
   hud.visible = true;
   sitDown(isNew ? 2.4 : 1.6);
@@ -164,6 +199,12 @@ window.addEventListener('keydown', (e) => {
     session?.openStarMap();
   } else if (k === 'r' && mode === 'seated') {
     session?.openStoryRecord();
+  } else if (k === 'u' && mode === 'seated') {
+    session?.openWorkbench();
+  } else if (k === 'h' && mode === 'seated' && rig.name === 'desk') {
+    session?.toggleMorse();
+  } else if (k === 'c' && mode === 'seated') {
+    rig.go(rig.name === 'corkboard' ? 'desk' : 'corkboard');
   }
 });
 
@@ -206,11 +247,14 @@ hud.onRight = () => {
 };
 
 function updateHud() {
+  morseCard.sync(mode === 'seated' && rig.name === 'desk' && !overlayOpen(), !!session?.morsePinned);
+  morseSheet.visible = !!session?.morsePinned;
+  hud.observing = rig.transitioning ? undefined : session?.observingSource;
   if (mode === 'title') return;
   hud.showDaily = mode === 'seated' && !overlayOpen();
   if (overlayOpen()) {
     hud.nav(null, null);
-    hud.say('');
+    hud.say(session?.isObserving ? '<kbd>Esc</kbd> leave the telescope' : '');
     hud.cross = false;
     return;
   }
@@ -218,14 +262,14 @@ function updateHud() {
     const [l, r] = neighbours(rig.name);
     hud.nav(l ? LABEL[l] : null, r ? LABEL[r] : null);
     hud.cross = false;
-    const extra = session?.prompt();
+    const extra = rig.name === 'desk' ? session?.prompt() : null;
     hud.say(
       extra ??
         (rig.name === 'notebook'
           ? 'click the notebook to open it · <kbd>D</kbd> back to the radio'
           : rig.name === 'desk'
-            ? 'click the notebook to look at it · <kbd>S</kbd> stand up'
-            : '<kbd>S</kbd> stand up'),
+            ? '<kbd>U</kbd> workbench · <kbd>C</kbd> corkboard · <kbd>L</kbd> logbook · <kbd>S</kbd> stand up'
+            : rig.name === 'corkboard' ? '<kbd>C</kbd> back to the radio' : '<kbd>S</kbd> stand up'),
     );
   } else {
     hud.nav(null, null);
@@ -249,9 +293,10 @@ let simT = 0;
 
 function tick(dt: number, t: number) {
   world.update(dt, t);
+  player.controlsEnabled = !overlayOpen();
   if (mode === 'walking') player.update(dt);
   else rig.update(dt);
-  consoleUi?.update(dt, t);
+  consoleUi?.update(dt, t, mode !== 'title', mode === 'walking' || rig.name === 'desk' || rig.name === 'notebook');
   session?.update(dt, t);
 }
 
@@ -265,6 +310,8 @@ loop.add((dt, t) => {
   } else {
     interaction.enabled = false;
   }
+  stationAudio.skyEvent = session?.hasSkyEvent ?? !!eventPreview;
+  stationAudio.update(camera, mode !== 'title', rig.name === 'roof' || rig.name === 'optics', consoleUi?.radio.weatherNoise ?? 0);
   interaction.update(t);
   updateHud();
   renderer.render(dt);
@@ -314,8 +361,11 @@ world.ready
       });
     }
     rig.jump('window');
-    const model = await loadConsole(world.stationModel);
+    bootProgress('Warming the receiver…', 76);
+    const model = await loadConsole(world.stationModel, (progress) => bootProgress('Warming the receiver…', 76 + progress * 20));
     world.stationModel.root.add(model);
+    world.stationModel.lamp.shadow.needsUpdate = true;
+    world.moonLight.shadow.needsUpdate = true;
     consoleUi = new Console3D(world.stationModel, interaction);
     consoleUi.attach(model);
 
@@ -323,7 +373,7 @@ world.ready
     const solids = ['Desk', 'Bed', 'Stove', 'Bookshelf', 'Ladder', 'Chair']
       .map((n) => world.stationModel.objects.get(n))
       .filter((o): o is THREE.Object3D => !!o);
-    player.setRoom(new THREE.Vector3(0, STATION_Y, 0), STATION_Y, 2.55, solids);
+    player.setRoom(new THREE.Vector3(0, STATION_Y, 0), STATION_Y, 2.66, solids);
 
     // the notebook on the desk: click it to look at it, click again to open it
     const nb = world.stationModel.objects.get('Notebook');
@@ -339,18 +389,33 @@ world.ready
       });
       interaction.add(consoleUi.extraControls[consoleUi.extraControls.length - 1]);
     }
+    const kettle = world.stationModel.objects.get('KettleMug');
+    if (kettle) {
+      interaction.add({
+        object: kettle,
+        kind: 'button',
+        hint: () => 'KETTLE · make tea',
+        onClick: () => {
+          stationAudio.kettle(kettle.getWorldPosition(new THREE.Vector3()));
+          hud.toast('Tea for the next watch.', 2.5);
+        },
+      });
+    }
 
     bindViewKeys(rig, () => overlayOpen() || mode !== 'seated');
     hud.visible = false;
     loop.start();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => document.getElementById('boot')?.classList.add('is-done')),
-    );
+    bootProgress('Receiver ready', 100);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const boot = document.getElementById('boot');
+      boot?.setAttribute('aria-hidden', 'true');
+      boot?.classList.add('is-done');
+    }));
     const autoslot = params.get('slot');
     if (autoslot) startGame(Number(autoslot), params.has('new'));
     else title.show();
   })
   .catch((err) => {
     console.error(err);
-    if (bootSub) bootSub.textContent = 'the receiver failed to start — please reload';
+    bootError('The receiver failed to start. Reload to try again.');
   });
