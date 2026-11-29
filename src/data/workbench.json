@@ -1,16 +1,16 @@
 ﻿{
   "items": [
     { "id": "antenna", "name": "Roof antenna", "levels": [
-      { "name": "Copper feed", "cost": 5, "detail": "Extends the upper band to 36 MHz." },
-      { "name": "Deep-field array", "cost": 9, "detail": "Extends the upper band to 44 MHz." }
+      { "name": "Copper feed", "cost": 5, "detail": "Reach more signals. The big dial goes up to 36 MHz." },
+      { "name": "Deep-field array", "cost": 9, "detail": "Reach the farthest signals, up to 44 MHz." }
     ] },
     { "id": "filter", "name": "Noise filters", "levels": [
-      { "name": "Crystal filter", "cost": 3, "detail": "Lowers the noise floor with FLT on." },
-      { "name": "Matched filter", "cost": 6, "detail": "Lowers it further and opens a weak relay channel." }
+      { "name": "Crystal filter", "cost": 3, "detail": "Cuts more hiss when Noise Filter is on." },
+      { "name": "Matched filter", "cost": 6, "detail": "Cuts even more hiss and lets you hear a faint message." }
     ] },
     { "id": "decoder", "name": "Decoder modules", "levels": [
-      { "name": "Pattern analyzer", "cost": 4, "detail": "Converts binary groups to numbers and opens a deep-band pulse channel." },
-      { "name": "Book reader", "cost": 7, "detail": "Reads indexed letters from the station almanac." }
+      { "name": "Pattern reader", "cost": 4, "detail": "Turns groups of beeps into numbers and helps read a distant signal." },
+      { "name": "Book reader", "cost": 7, "detail": "Finds letters in the station's reference book to solve hidden messages." }
     ] },
     { "id": "telescope", "name": "Telescope optics", "levels": [
       { "name": "Wide-field eyepiece", "cost": 5, "detail": "Observe confirmed sources from the star map." }

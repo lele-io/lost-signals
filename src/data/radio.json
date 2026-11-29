@@ -15,37 +15,37 @@
     {
       "id": "power",
       "label": "PWR",
-      "hint": "Power",
+      "hint": "Radio power",
       "default": true
     },
     {
       "id": "bfo",
       "label": "BFO",
-      "hint": "Beat oscillator: makes morse audible",
+      "hint": "Morse Sound (BFO) · turns dots and dashes into beeps",
       "default": false
     },
     {
       "id": "filter",
       "label": "FLT",
-      "hint": "Band filter (sliders)",
+      "hint": "Noise Filter (FLT) · lets the sliders cut hiss",
       "default": false
     },
     {
       "id": "agc",
       "label": "AGC",
-      "hint": "Automatic gain",
+      "hint": "Auto Level (AGC) · keeps loudness steady",
       "default": false
     },
     {
       "id": "scan",
       "label": "SCN",
-      "hint": "Scan strip sweep",
+      "hint": "Signal Finder (SCN) · highlights activity on the right screen",
       "default": true
     },
     {
       "id": "rec",
       "label": "REC",
-      "hint": "Record to logbook",
+      "hint": "Record switch (REC) · messages are saved when you solve them",
       "default": false
     }
   ],

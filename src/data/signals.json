@@ -206,9 +206,9 @@
       "wpm": 12,
       "text": "OPEN THE OUTBOUND GATE",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is OPEN.",
-        "Set the shift wheel to 9."
+        "Set the letter slider to 9."
       ],
       "story": "Wren has found a route out past the last staffed relay. The crossing will take thirteen nights.",
       "reward": 2,
@@ -275,9 +275,9 @@
       "wpm": 12,
       "text": "THE SKY HAS ROOM",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is THE.",
-        "Set the shift wheel to 6."
+        "Set the letter slider to 6."
       ],
       "story": "Wren sends the archive beyond the last relay. The channel goes quiet, then a new voice answers from farther out.",
       "reward": 2,
@@ -352,7 +352,7 @@
       "wpm": 11,
       "text": "A LIGHT UNDER SNOW",
       "hints": [
-        "Switch on BFO and FLT and narrow both filters around the tone.",
+        "Turn on Morse Sound and Noise Filter. Move the sliders until the beeps come through the hiss.",
         "Use the Morse card. The first two words are A LIGHT.",
         "The last two words are UNDER SNOW."
       ],

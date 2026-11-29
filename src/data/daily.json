@@ -111,9 +111,9 @@
       "wpm": 12,
       "text": "I CAN HEAR THE KETTLE",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is I.",
-        "Set the shift wheel to 7."
+        "Set the letter slider to 7."
       ],
       "story": "Wren has been listening closely enough to recognize the kettle.",
       "reward": 2,
@@ -131,9 +131,9 @@
       "wpm": 12,
       "text": "SAVE ME A SEAT",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is SAVE.",
-        "Set the shift wheel to 13."
+        "Set the letter slider to 13."
       ],
       "story": "Wren leaves a small request between the scheduled calls.",
       "reward": 2,
@@ -151,9 +151,9 @@
       "wpm": 12,
       "text": "A BIRD IN THE WIRE",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is A.",
-        "Set the shift wheel to 4."
+        "Set the letter slider to 4."
       ],
       "story": "Wren has signed off with the outline of a bird again.",
       "reward": 2,
@@ -171,9 +171,9 @@
       "wpm": 12,
       "text": "YOUR CLOCK RUNS SLOW",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is YOUR.",
-        "Set the shift wheel to 19."
+        "Set the letter slider to 19."
       ],
       "story": "Wren can hear the station clock through the open microphone.",
       "reward": 2,
@@ -353,9 +353,9 @@
       "wpm": 12,
       "text": "MEET ME BETWEEN CALLS",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is MEET.",
-        "Set the shift wheel to 11."
+        "Set the letter slider to 11."
       ],
       "story": "Wren waits for a short gap in the relay schedule.",
       "reward": 2,
@@ -373,9 +373,9 @@
       "wpm": 12,
       "text": "THE QUIET HOUR IS OURS",
       "hints": [
-        "Use the shift wheel to move the ciphertext back through the alphabet.",
+        "Move the letters back with the slider until you can read real words.",
         "The first word is THE.",
-        "Set the shift wheel to 15."
+        "Set the letter slider to 15."
       ],
       "story": "Wren has found an hour when the other stations are quiet.",
       "reward": 2,

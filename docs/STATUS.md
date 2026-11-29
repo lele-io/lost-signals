@@ -54,6 +54,9 @@ is in `src/data/signals.json`. Both use the existing v1 save fields.
   Morse and coordinate transcripts while you type and is remembered per slot.
 - Walking uses prop-shaped footprints and a rounded player radius. Controls,
   the notebook, and the kettle have a soft edge highlight at the desk.
+- The widened desk supports both the kettle and mug and gives the right screen
+  its own sightline from the chair. The radio guide and controls use names such
+  as Morse Sound, Noise Filter, and Boost Signal.
 
 ## Events and presentation
 

@@ -90,7 +90,7 @@ export class Session {
       const sig = this.lives.get(ev.signal.id);
       if (!sig) return;
       const e = this.entry(sig.def);
-      if (!e.complete) deps.hud.toast(`Locked on ${sig.def.freq.toFixed(3)} MHz. Press Enter to open the decoder.`, 4.5);
+      if (!e.complete) deps.hud.toast('Signal found. Press Enter to read the message.', 4.5);
     });
     this.onKey = (e) => {
       if (this.observation && e.key === 'Escape') {
@@ -272,7 +272,7 @@ export class Session {
         if (!id.startsWith('daily:') || !id.endsWith(':urgent') || this.solved(id)) continue;
         if (active.some((set) => set.urgent.id === id) || id.slice(6, 16) > day.day) continue;
         flags['urgent:missed'] = true;
-        this.deps.hud.toast('An urgent carrier faded. The relay recorded a gap in your watch.', 5);
+        this.deps.hud.toast('An urgent signal faded before you could read it.', 5);
         changed = true;
         break;
       }
@@ -652,7 +652,7 @@ export class Session {
     const r = this.deps.console.radio;
     if (r.locked && this.lives.has(r.locked.id)) {
       const e = this.data.log.find((l) => l.id === r.locked!.id);
-      if (!e?.complete) return '<kbd>Enter</kbd> open the decoder · <kbd>S</kbd> stand up';
+      if (!e?.complete) return '<kbd>Enter</kbd> read the message · <kbd>S</kbd> stand up';
     }
     if (this.mapSources().some((s) => !s.plotted)) return '<kbd>M</kbd> plot the new coordinates · <kbd>S</kbd> stand up';
     if (this.mapSources().some((s) => s.plotted && !s.confirmed)) return '<kbd>M</kbd> star map: point the dish · <kbd>S</kbd> stand up';
@@ -678,7 +678,7 @@ export class Session {
       if (p < 1 && r.clarity > 0.5) {
         const np = Math.min(1, p + dt / sig.keying.period);
         this.rx.set(sig.def.id, np);
-        if (np >= 1 && p < 1) this.deps.hud.toast('Full pass received. The decoder has it.', 3);
+        if (np >= 1 && p < 1) this.deps.hud.toast('Full message received. Read it with Enter.', 3);
       }
       if (this.decoderState && this.activeDecoderId === sig.def.id && !this.decoderState.complete) {
         this.decoderState.progress = this.rx.get(sig.def.id) ?? 0;

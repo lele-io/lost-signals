@@ -16,6 +16,15 @@ ROOT = Path(__file__).resolve().parents[2]
 def run():
     bpy.context.window.scene = bpy.data.scenes["Station"]
     scene = bpy.context.scene
+    # Give the radio and the spectrum display separate sightlines from the chair.
+    desk = scene.objects["Desk"]
+    desk.matrix_world = Matrix.Diagonal((1.40, 1, 1, 1)) @ desk.matrix_world
+    scene.objects["KettleMug"].location.x = -0.66
+    scene.objects["Scan_Monitor"].location.x = 0.76
+    scene.objects["Armillary"].location.x = 0.87
+    scene.objects["Armillary"].location.y = 1.86
+    scene.objects["Lantern_R"].location.x = 0.90
+    scene.objects["Lantern_R"].location.y = 2.51
     surface = scene.objects["Corkboard_Surface"]
     frame = scene.objects["Corkboard"]
     board_transform = (Matrix.Translation((2.30, -0.39, 1.57))

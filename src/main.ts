@@ -130,7 +130,7 @@ function startGame(slot: number, isNew: boolean) {
   hud.visible = true;
   sitDown(isNew ? 2.4 : 1.6);
   hud.toast(isNew ? `New log started in slot ${slot}` : `Slot ${slot} loaded`);
-  if (isNew) setTimeout(() => hud.toast('Tip: click the notebook on the desk. It explains everything.', 5), 2600);
+  if (isNew) setTimeout(() => hud.toast('Turn on Morse Sound, then turn the big dial toward a bump on the right screen.', 7), 2600);
 }
 
 function quitToTitle() {

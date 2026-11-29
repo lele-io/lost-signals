@@ -15,7 +15,7 @@
       "signal": {
         "sender": "wren", "kind": "image", "freq": 29.63, "bandwidthKhz": 4, "strength": 0.86, "toneHz": 1200,
         "text": "SHADOW", "image": { "word": "SHADOW" },
-        "hints": ["Watch the lower screen, where the waterfall scrolls.", "Wren has painted six letters with sound.", "S H A D O _."],
+        "hints": ["Watch the bottom half of the right screen.", "Wren has painted six letters with sound.", "S H A D O _."],
         "story": "Wren sketched the shape that passed in front of the moon.", "reward": 5
       }
     }

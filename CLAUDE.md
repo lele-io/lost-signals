@@ -89,7 +89,8 @@ Run inside Blender with `runpy.run_path(<script>)["run"]()`:
 4. For the finished room layout, use
    `blender -b --factory-startup art/blender/station.blend --python tools/blender/refine_station.py`
    (optional `-- path/to/output.glb` to export a separate preview). This moves the board,
-   adds its new viewpoint, dresses the existing bed, and exports with the source blend intact.
+   adds its new viewpoint, dresses the existing bed, widens and rearranges the desk,
+   and exports with the source blend intact.
 - Raw sources: `art/generated/` (owner's Tripo models) and `art/sourced/` (Sketchfab
   CC-BY downloads) are gitignored (large). Credits for everything: `CREDITS.md`.
 - Gotchas learned the hard way: glTF imports are in QUATERNION rotation mode (set

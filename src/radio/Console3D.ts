@@ -126,38 +126,38 @@ export class Console3D {
     };
     add('Dial_Frequency', {
       kind: 'knob',
-      hint: () => `FREQUENCY  ${r.freq.toFixed(3)} MHz`,
+      hint: () => `Find a signal · ${r.freq.toFixed(3)} MHz · drag around the dial or scroll`,
       onDrag: (dx, dy, x, y) => this.detent(() => r.turnDial(this.sweep('Dial_Frequency', dx, dy, x, y))),
       onWheel: (d) => this.detent(() => r.turnDial(-d * 0.04)),
     });
     add('Knob_FineTune', {
       kind: 'knob',
-      hint: () => `FINE TUNE  ${r.fineKhz >= 0 ? '+' : ''}${r.fineKhz.toFixed(2)} kHz`,
+      hint: () => `Fine adjustment · nudge the dial to make the signal clearer`,
       onDrag: (dx, dy, x, y) => r.turnFine(this.sweep('Knob_FineTune', dx, dy, x, y)),
       onWheel: (d) => r.turnFine(-d * 0.15),
     });
     add('Knob_Gain', {
       kind: 'knob',
-      hint: () => `GAIN  ${Math.round(r.gain * 100)}%`,
+      hint: () => `Boost signal · ${Math.round(r.gain * 100)}% · too much adds hiss`,
       onDrag: (dx, dy, x, y) => r.turnGain(this.sweep('Knob_Gain', dx, dy, x, y)),
       onWheel: (d) => r.turnGain(-d * 0.12),
     });
     add('Slider_Filter1', {
       kind: 'slider',
-      hint: () => `LOW CUT  ${Math.round(r.lowCutHz)} Hz${r.switches.filter ? '' : '  (filter off)'}`,
+      hint: () => `Cut low sounds · ${r.switches.filter ? 'adjust to reduce hiss' : 'turn on Noise Filter first'}`,
       onDrag: (_dx, dy) => (r.filterLo = Math.min(1, Math.max(0, r.filterLo - dy * 0.006))),
       onWheel: (d) => (r.filterLo = Math.min(1, Math.max(0, r.filterLo - d * 0.05))),
     });
     add('Slider_Filter2', {
       kind: 'slider',
-      hint: () => `HIGH CUT  ${Math.round(r.highCutHz)} Hz${r.switches.filter ? '' : '  (filter off)'}`,
+      hint: () => `Cut high sounds · ${r.switches.filter ? 'adjust to reduce hiss' : 'turn on Noise Filter first'}`,
       onDrag: (_dx, dy) => (r.filterHi = Math.min(1, Math.max(0, r.filterHi - dy * 0.006))),
       onWheel: (d) => (r.filterHi = Math.min(1, Math.max(0, r.filterHi - d * 0.05))),
     });
     radioCfg.switches.slice(0, this.switchCount).forEach((s, i) => {
       add(`Switch_${i + 1}`, {
         kind: 'switch',
-        hint: () => `${s.label} · ${s.hint} — ${r.switches[s.id as SwitchId] ? 'ON' : 'OFF'}`,
+        hint: () => `${s.hint} · ${r.switches[s.id as SwitchId] ? 'on' : 'off'}`,
         onClick: () => {
           r.switches[s.id as SwitchId] = !r.switches[s.id as SwitchId];
           audio.click(1, r.switches[s.id as SwitchId] ? 1.1 : 0.9);
@@ -166,7 +166,7 @@ export class Console3D {
     });
     add('MorseKey_Lever', {
       kind: 'key',
-      hint: () => 'MORSE KEY — hold (or hold Space)',
+      hint: () => 'Practice Morse · hold to make a beep, or hold Space',
       onPress: (down) => this.pressKey(down),
     });
   }
@@ -322,10 +322,10 @@ export class Console3D {
     g.font = '20px "IBM Plex Mono", monospace';
     g.fillText(`${r.freq.toFixed(3)} MHz`, 14, 28);
     g.textAlign = 'right';
-    g.fillText(r.locked ? 'LOCK' : r.lockProgress > 0.05 ? `SYNC ${Math.round(r.lockProgress * 100)}%` : '', w - 14, 28);
+    g.fillText(r.locked ? 'SIGNAL FOUND' : r.lockProgress > 0.05 ? `TUNING ${Math.round(r.lockProgress * 100)}%` : '', w - 14, 28);
     g.fillText(`CLR ${Math.round(r.clarity * 100)}`, w - 14, h - 14);
     g.textAlign = 'left';
-    g.fillText(r.switches.bfo ? 'BFO' : '', 14, h - 14);
+    g.fillText(r.switches.bfo ? 'MORSE SOUND ON' : '', 14, h - 14);
     tex.needsUpdate = true;
   }
 
