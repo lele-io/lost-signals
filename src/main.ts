@@ -9,6 +9,7 @@ import { STATION_Y, World } from './world/World';
 import { settings } from './settings/settings';
 import { Interaction } from './core/Interaction';
 import { Console3D } from './radio/Console3D';
+import { loadConsole } from './radio/consoleModels';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLDivElement;
@@ -84,7 +85,7 @@ if (debug) {
     interaction.update(simT + loopT);
     renderer.render(dt);
   };
-  Object.assign(window, { __ls: { world, rig, camera, renderer, THREE, bench, step } });
+  Object.assign(window, { __ls: { world, rig, camera, renderer, THREE, bench, step, settings } });
 }
 
 const interaction = new Interaction(camera, canvas, ui);
@@ -112,7 +113,7 @@ loop.add((dt, t) => {
 });
 
 world.ready
-  .then(() => {
+  .then(async () => {
     const offset = new THREE.Vector3(0, STATION_Y, 0);
     for (const vp of world.stationModel.viewpoints) {
       rig.add({
@@ -125,7 +126,21 @@ world.ready
       });
     }
     rig.jump(params.get('view') ?? 'desk');
-    consoleUi = new Console3D(world.stationModel, interaction);
+    const ui3d = new Console3D(world.stationModel, interaction);
+    let shown = settings.get().consoleModel;
+    const showConsole = async (v: typeof shown) => {
+      const model = await loadConsole(world.stationModel, v);
+      if (settings.get().consoleModel !== v) return; // switched again while loading
+      world.stationModel.root.add(model);
+      ui3d.attach(model);
+    };
+    await showConsole(shown);
+    settings.subscribe((s) => {
+      if (s.consoleModel === shown) return;
+      shown = s.consoleModel;
+      showConsole(shown).catch((err) => console.error(err));
+    });
+    consoleUi = ui3d;
     if (debug) Object.assign((window as unknown as { __ls: object }).__ls, { console: consoleUi, interaction });
     bindViewKeys(rig, () => paused);
     loop.start();

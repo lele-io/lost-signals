@@ -33,7 +33,26 @@ def validate(path):
             "meshes": len(j.get("meshes", [])), "markers": markers}
 
 
+TEX_MAX = 1024
+TEX_MAX_BY_PREFIX = {"wood_planks": 2048, "raw_plank_wall": 2048}
+
+
+def texture_budget():
+    """Downscale oversized textures in memory before export (sources stay full size on disk)."""
+    done = []
+    for img in bpy.data.images:
+        if not img.users or not img.has_data or img.size[0] == 0 or "emissive" in img.name:
+            continue
+        cap = next((v for k, v in TEX_MAX_BY_PREFIX.items() if img.name.startswith(k)), TEX_MAX)
+        if max(img.size) > cap:
+            f = cap / max(img.size)
+            img.scale(max(1, int(img.size[0] * f)), max(1, int(img.size[1] * f)))
+            done.append(img.name)
+    return done
+
+
 def run():
+    texture_budget()
     b = lamp_bulb()
     lb = bpy.data.objects.get("Light_DeskLamp")
     if b is not None and lb:

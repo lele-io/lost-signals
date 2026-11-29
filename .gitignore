@@ -11,3 +11,7 @@ art/generated/*.tmp
 # Blender working files (sources are re-creatable from tools/blender + CREDITS.md)
 art/blender/*.blend
 art/blender/*.blend1
+
+# Raw AI-generated meshes (85 MB of 500k-face sources); the processed, game-ready
+# results are committed under public/models/. See CREDITS.md.
+art/generated/

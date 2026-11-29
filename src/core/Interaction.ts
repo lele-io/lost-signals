@@ -69,6 +69,17 @@ export class Interaction {
     }, { passive: false });
   }
 
+  /** Forget every registered control (used when the console model is swapped). */
+  clear() {
+    this.up();
+    this.setRim(null);
+    this.showHint(null);
+    this.items = [];
+    this.byMesh.clear();
+    this.targets = [];
+    this.rims.clear();
+  }
+
   add(item: Interactable) {
     this.items.push(item);
     item.object.traverse((o) => {

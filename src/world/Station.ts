@@ -27,52 +27,17 @@ const TINTS: Record<string, { color?: string; mult?: number; emissive?: number }
   M_Iron: { color: '#231d2b' },
   M_RoofMetal: { color: '#6a7290' },
   M_Cork: { color: '#8a5a36' },
-  // console (stand-in body until the generated mesh arrives)
-  M_ConsoleWood: { color: '#b0623e' },
-  M_PanelMetal: { color: '#3a302c' },
-  M_Brass: { color: '#a8722c' },
-  M_KnobBrass: { color: '#b88436' },
-  M_ScopeMetal: { color: '#6f6b55' },
-  M_Bakelite: { color: '#1c1614' },
-  M_Chrome: { color: '#c9c9d2' },
+  // AI-generated props carry painted base colour; tints only nudge them into the palette
+  M_ConsoleA: { color: '#e6c8b0' },
+  M_ConsoleB: { color: '#f2dcc8' },
+  M_ScopeUnit: { color: '#d8cdb8' },
+  M_KettleMug: { color: '#e8dccb' },
+  M_Notebook: { color: '#f0e2cc' },
+  M_Backing: { color: '#0a0808' },
 };
 
-/** Painted-metal wear: chips, rust blooms and edge scuffs (procedural, tileable enough). */
-function wearTexture(base: string, chip: string, rust: string, seed = 3): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  let s = seed;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = rust;
-    g.globalAlpha = 0.04 + rnd() * 0.08;
-    g.beginPath();
-    g.ellipse(rnd() * 256, rnd() * 256, 4 + rnd() * 22, 3 + rnd() * 14, rnd() * 3, 0, Math.PI * 2);
-    g.fill();
-  }
-  for (let i = 0; i < 70; i++) {
-    g.fillStyle = chip;
-    g.globalAlpha = 0.12 + rnd() * 0.2;
-    const x = rnd() * 256, y = rnd() * 256, r = 0.6 + rnd() * 2.2;
-    g.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2, rr = r * (0.6 + rnd() * 0.8);
-      k ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-    }
-    g.fill();
-  }
-  g.globalAlpha = 1;
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 /** Props that get an inverted-hull ink outline. */
-const OUTLINED = ['Desk', 'Chair', 'Stove', 'Bookshelf', 'Bed', 'DeskLamp', 'BookStack', 'Corkboard', 'Ladder', 'Console_Body', 'Scope_Housing'];
+const OUTLINED = ['Desk', 'Chair', 'Stove', 'Bookshelf', 'Bed', 'DeskLamp', 'BookStack', 'Corkboard', 'Ladder', 'Scope_Unit_1', 'Scope_Unit_2', 'KettleMug'];
 
 export interface StationViewpoint {
   name: string;
@@ -150,15 +115,23 @@ export class Station {
     });
   }
 
-  async load(url: string, onProgress?: (p: number) => void): Promise<void> {
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(draco);
-    const gltf = await loader.loadAsync(url, (e) => {
+  private static loader: GLTFLoader | null = null;
+
+  /** Shared Draco-enabled glTF loader for the station and its swappable parts. */
+  static gltf(url: string, onProgress?: (p: number) => void) {
+    if (!Station.loader) {
+      const draco = new DRACOLoader();
+      draco.setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+      Station.loader = new GLTFLoader();
+      Station.loader.setDRACOLoader(draco);
+    }
+    return Station.loader.loadAsync(url, (e) => {
       if (e.total) onProgress?.(e.loaded / e.total);
     });
-    draco.dispose();
+  }
+
+  async load(url: string, onProgress?: (p: number) => void): Promise<void> {
+    const gltf = await Station.gltf(url, onProgress);
     const scene = gltf.scene;
     this.root.add(scene);
     scene.updateMatrixWorld(true);
@@ -180,51 +153,7 @@ export class Station {
       }
     });
 
-    const outlined = new Set<THREE.Object3D>();
-    for (const name of OUTLINED) {
-      scene.getObjectByName(name)?.traverse((c) => outlined.add(c));
-    }
-
-    const meshes: THREE.Mesh[] = [];
-    scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    for (const mesh of meshes) {
-      const src = mesh.material as THREE.MeshStandardMaterial;
-      if (src.name === 'M_Glass') {
-        mesh.material = this.glassMat;
-        mesh.renderOrder = 5;
-        continue;
-      }
-      mesh.material = this.toonFrom(src);
-      mesh.castShadow = !/^Room_|^Roof_|Glass|Rug/.test(mesh.name);
-      mesh.receiveShadow = true;
-      if (outlined.has(mesh)) {
-        const hull = new THREE.Mesh(mesh.geometry, this.outlineMat);
-        hull.name = `${mesh.name}_outline`;
-        hull.raycast = () => {};
-        mesh.add(hull);
-      }
-    }
-
-    // console stand-in: borrow the desk's hand-painted wood and add painted-metal wear
-    let deskWood: THREE.Texture | null = null;
-    scene.getObjectByName('Desk')?.traverse((c) => {
-      const m = (c as THREE.Mesh).material as THREE.MeshToonMaterial | undefined;
-      if (m?.map && !deskWood) deskWood = m.map;
-    });
-    const scopeWear = wearTexture('#ffffff', '#5a5040', '#8a5a2a', 7);
-    const panelWear = wearTexture('#ffffff', '#8a7a68', '#6a4a2a', 11);
-    const brassWear = wearTexture('#ffffff', '#7a5a2a', '#4a6a50', 5);
-    scene.traverse((c) => {
-      const m = (c as THREE.Mesh).material as THREE.MeshToonMaterial | undefined;
-      if (!m || !(m as THREE.MeshToonMaterial).isMeshToonMaterial) return;
-      if (m.name === 'M_ConsoleWood' && deskWood) m.map = deskWood;
-      if (m.name === 'M_ScopeMetal') m.map = scopeWear;
-      if (m.name === 'M_PanelMetal') m.map = panelWear;
-      if (m.name === 'M_Brass' || m.name === 'M_KnobBrass') m.map = brassWear;
-      m.needsUpdate = true;
-    });
+    this.prepare(scene, OUTLINED);
     // the lamp's own mesh sits around the bulb: it must not shadow its light
     scene.getObjectByName('DeskLamp')?.traverse((c) => {
       c.castShadow = false;
@@ -259,6 +188,33 @@ export class Station {
     if (stove) {
       this.stoveLight.position.copy(stove);
       this.root.add(this.stoveLight);
+    }
+  }
+
+  /** Toon-material every mesh under `root` and give the named props an ink outline hull. */
+  prepare(root: THREE.Object3D, outlinedNames: string[]) {
+    const outlined = new Set<THREE.Object3D>();
+    for (const name of outlinedNames) root.getObjectByName(name)?.traverse((c) => outlined.add(c));
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    });
+    for (const mesh of meshes) {
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      if (src.name === 'M_Glass') {
+        mesh.material = this.glassMat;
+        mesh.renderOrder = 5;
+        continue;
+      }
+      mesh.material = this.toonFrom(src);
+      mesh.castShadow = !/^Room_|^Roof_|Glass|Rug|_Cap$/.test(mesh.name);
+      mesh.receiveShadow = true;
+      if (outlined.has(mesh)) {
+        const hull = new THREE.Mesh(mesh.geometry, this.outlineMat);
+        hull.name = `${mesh.name}_outline`;
+        hull.raycast = () => {};
+        mesh.add(hull);
+      }
     }
   }
 

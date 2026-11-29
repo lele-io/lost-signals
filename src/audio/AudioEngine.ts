@@ -4,6 +4,9 @@ import { settings, type Settings } from '../settings/settings';
  * Web Audio backbone. The context starts on the first user gesture (browser rule).
  * Buses: master <- music, static (radio), sfx. Volumes follow the settings store.
  */
+/** Overall output level before the limiter (0.25 = about -12 dB of headroom). */
+const OUTPUT_TRIM = 0.25;
+
 export class AudioEngine {
   ctx: AudioContext | null = null;
   master!: GainNode;
@@ -44,15 +47,27 @@ export class AudioEngine {
     this.music.connect(this.master);
     this.radio.connect(this.master);
     this.sfx.connect(this.master);
-    this.master.connect(c.destination);
-    this.applyVolumes(settings.get());
+    // Headroom: a fixed trim plus a hard limiter so nothing (static bursts, gain knob
+    // overload, a held morse key) can ever reach the speakers at full scale.
+    const trim = c.createGain();
+    trim.gain.value = OUTPUT_TRIM;
+    const limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -24;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.2;
+    this.master.connect(trim).connect(limiter).connect(c.destination);
+    // fade in instead of starting at full level on the first click
+    this.master.gain.value = 0;
+    this.applyVolumes(settings.get(), 1.2);
     this.readyCbs.splice(0).forEach((f) => f());
   }
 
-  private applyVolumes(s: Readonly<Settings>) {
+  private applyVolumes(s: Readonly<Settings>, fade = 0.05) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(s.volume.master, t, 0.05);
+    this.master.gain.setTargetAtTime(s.volume.master, t, fade);
     this.music.gain.setTargetAtTime(s.volume.music, t, 0.05);
     this.radio.gain.setTargetAtTime(s.volume.static, t, 0.05);
     this.sfx.gain.setTargetAtTime(0.8, t, 0.05);

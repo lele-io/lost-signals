@@ -10,9 +10,10 @@ import radioCfg from '../data/radio.json';
 const DEG = Math.PI / 180;
 
 /**
- * Binds the console meshes in station.glb to the receiver model: controls move,
- * the needle and lamp respond, and the two CRTs draw live oscilloscope and scan
- * strip / waterfall views from the actual audio.
+ * Binds a console model (console-a.glb / console-b.glb, swappable at runtime) to
+ * the receiver model: controls move, the needle and lamp respond, and the two CRTs
+ * on the scope rack (station.glb) draw live oscilloscope and scan strip /
+ * waterfall views from the actual audio.
  */
 export class Console3D {
   readonly radio = new RadioState();
@@ -25,14 +26,16 @@ export class Console3D {
   private oscMat: THREE.ShaderMaterial;
   private specMat: THREE.ShaderMaterial;
   private lampMat: THREE.MeshToonMaterial | null = null;
-  private lampLight = new THREE.PointLight('#ff3a20', 0, 0.8, 2);
+  private lampLight = new THREE.PointLight('#ff3a20', 0, 0.3, 2);
   private screenLight = new THREE.PointLight('#5DCAA5', 0.25, 1.6, 2);
   private waterfall = document.createElement('canvas');
   private keyDown = false;
   private sidetone: { osc: OscillatorNode; gain: GainNode } | null = null;
   private frame = 0;
+  private switchCount = 0;
+  private model: THREE.Object3D | null = null;
 
-  constructor(station: Station, interaction: Interaction) {
+  constructor(private station: Station, private interaction: Interaction) {
     this.radio.signals = radioCfg.demo.map((s) => ({
       ...s,
       envelope: s.kind === 'pulse' ? (t: number) => ((t * 2.2) % 1 < 0.35 ? 1 : 0) : undefined,
@@ -41,34 +44,21 @@ export class Console3D {
     this.waterfall.width = 512;
     this.waterfall.height = 130;
 
-    for (const [name, obj] of station.objects) {
-      this.o.set(name, obj);
-      this.baseQ.set(name, obj.quaternion.clone());
-      this.baseP.set(name, obj.position.clone());
-    }
-
-    // screens
+    // screens live on the scope rack in station.glb
     this.oscMat = crtMaterial(this.osc.tex, new THREE.Color('#5DCAA5'));
     this.specMat = crtMaterial(this.spec.tex, new THREE.Color('#EF9F27'));
-    this.setMat('Screen_Oscilloscope', this.oscMat);
-    this.setMat('Screen_Spectrum', this.specMat);
-    const scr = this.o.get('Screen_Oscilloscope');
+    const setMat = (name: string, m: THREE.Material) => {
+      const mesh = station.objects.get(name) as THREE.Mesh | undefined;
+      if (mesh) mesh.material = m;
+    };
+    setMat('Screen_Oscilloscope', this.oscMat);
+    setMat('Screen_Spectrum', this.specMat);
+    const scr = station.objects.get('Screen_Oscilloscope');
     if (scr) {
       this.screenLight.position.set(0, 0, 0.25);
       scr.add(this.screenLight);
     }
-    this.paintMeterFace();
-    this.paintDialFace();
 
-    const lamp = this.o.get('Lamp_Signal') as THREE.Mesh | undefined;
-    if (lamp) {
-      this.lampMat = lamp.material as THREE.MeshToonMaterial;
-      this.lampMat.emissive.set('#ff2a10');
-      this.lampMat.emissiveIntensity = 0;
-      lamp.add(this.lampLight);
-    }
-
-    this.registerControls(interaction);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space' && interaction.enabled && !e.repeat) {
         e.preventDefault();
@@ -80,9 +70,45 @@ export class Console3D {
     });
   }
 
-  private setMat(name: string, m: THREE.Material) {
-    const mesh = this.o.get(name) as THREE.Mesh | undefined;
-    if (mesh) mesh.material = m;
+  /** Bind a (toon-prepared) console model; the previous one is detached. */
+  attach(model: THREE.Object3D) {
+    if (this.model && this.model !== model) this.model.removeFromParent();
+    this.model = model;
+    this.interaction.clear();
+    this.o.clear();
+    this.baseQ.clear();
+    this.baseP.clear();
+    model.traverse((obj) => {
+      if (!obj.name || this.o.has(obj.name)) return;
+      this.o.set(obj.name, obj);
+      this.baseQ.set(obj.name, obj.quaternion.clone());
+      this.baseP.set(obj.name, obj.position.clone());
+    });
+    this.switchCount = radioCfg.switches.filter((_, i) => this.o.has(`Switch_${i + 1}`)).length;
+
+    this.paintMeterFace();
+    this.paintDialFace();
+    this.lampMat = null;
+    const lamp = this.o.get('Lamp_Signal') as THREE.Mesh | undefined;
+    if (lamp) {
+      this.lampMat = lamp.material as THREE.MeshToonMaterial;
+      this.lampMat.emissive.set('#ff2a10');
+      this.lampMat.emissiveIntensity = 0;
+      lamp.add(this.lampLight);
+    }
+    this.registerControls(this.interaction);
+    this.seatScopeRack();
+  }
+
+  /** Lift the scope rack so it sits on top of whichever console body is active. */
+  private seatScopeRack() {
+    const rack = this.station.objects.get('ScopeRack');
+    const body = this.o.get('Console_Body');
+    if (!rack || !body) return;
+    body.updateWorldMatrix(true, true);
+    const top = new THREE.Box3().setFromObject(body).max.y;
+    const rackY = rack.getWorldPosition(new THREE.Vector3()).y;
+    rack.position.y += top - rackY - 0.004;
   }
 
   private registerControls(ix: Interaction) {
@@ -121,7 +147,7 @@ export class Console3D {
       onDrag: (_dx, dy) => (r.filterHi = Math.min(1, Math.max(0, r.filterHi - dy * 0.006))),
       onWheel: (d) => (r.filterHi = Math.min(1, Math.max(0, r.filterHi - d * 0.05))),
     });
-    radioCfg.switches.forEach((s, i) => {
+    radioCfg.switches.slice(0, this.switchCount).forEach((s, i) => {
       add(`Switch_${i + 1}`, {
         kind: 'switch',
         hint: () => `${s.label} · ${s.hint} — ${r.switches[s.id as SwitchId] ? 'ON' : 'OFF'}`,
@@ -181,9 +207,10 @@ export class Console3D {
     const p = this.baseP.get(name);
     const q = this.baseQ.get(name);
     if (!obj || !p || !q) return;
-    // panel "up" is the node's local -Z after the Y-up export
+    // panel "up" is the node's local -Z after the Y-up export; travel comes from the model
     const up = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
-    obj.position.copy(p).addScaledVector(up, (value - 0.5) * 0.12);
+    const travel = (obj.userData.travel as number | undefined) ?? 0.12;
+    obj.position.copy(p).addScaledVector(up, (value - 0.5) * travel);
   }
 
   private needle = 0;
@@ -201,7 +228,7 @@ export class Console3D {
     this.spin('Knob_Gain', 'y', -(r.gain - 0.5) * 270 * DEG);
     this.slide('Slider_Filter1', r.filterLo);
     this.slide('Slider_Filter2', r.filterHi);
-    radioCfg.switches.forEach((s, i) => this.spin(`Switch_${i + 1}`, 'x', r.switches[s.id as SwitchId] ? 50 * DEG : 0));
+    radioCfg.switches.slice(0, this.switchCount).forEach((s, i) => this.spin(`Switch_${i + 1}`, 'x', r.switches[s.id as SwitchId] ? -32 * DEG : 0));
     this.spin('MorseKey_Lever', 'x', this.keyDown ? 7 * DEG : 0);
 
     // needle with a little mechanical overshoot
@@ -216,7 +243,7 @@ export class Console3D {
       else if (r.strength > 0.3) lamp = (Math.sin(t * (6 + r.lockProgress * 14)) > 0 ? 1 : 0.15) * (0.4 + r.lockProgress * 0.6);
     }
     if (this.lampMat) this.lampMat.emissiveIntensity = lamp * 3;
-    this.lampLight.intensity = lamp * 0.35;
+    this.lampLight.intensity = lamp * 0.08;
 
     const on = r.switches.power ? 1 : 0;
     this.oscMat.uniforms.uTime.value = t;
@@ -367,7 +394,8 @@ export class Console3D {
     const g = c.getContext('2d')!;
     g.fillStyle = '#efe4c8';
     g.fillRect(0, 0, 512, 200);
-    const cx = 256, cy = 230, R = 190;
+    // pivot matches Needle_Signal: 4 % above the face's bottom edge, needle 86 % of its height
+    const cx = 256, cy = 192, R = 168;
     g.strokeStyle = '#3a2a22';
     g.lineWidth = 2;
     g.beginPath(); g.arc(cx, cy, R, (-90 - 50) * DEG, (-90 + 50) * DEG); g.stroke();
@@ -388,9 +416,11 @@ export class Console3D {
       g.fillText(s, cx + Math.cos(a) * (R - 42), cy + Math.sin(a) * (R - 42) + 8);
     });
     g.font = '18px "IBM Plex Mono", monospace';
-    g.fillText('SIGNAL', cx, 186);
+    g.textAlign = 'left';
+    g.fillText('SIGNAL', 18, 188);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false; // glTF UV convention
     const m = mesh.material as THREE.MeshToonMaterial;
     m.map = tex;
     m.color.set('#ffffff');

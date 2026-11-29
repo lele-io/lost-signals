@@ -23,9 +23,25 @@ All models were re-materialed with the game's shared toon shader and palette; mo
 | Wood Planks | Amal Kumar | https://polyhaven.com/a/wood_planks |
 | Raw Plank Wall | Dimitrios Savva | https://polyhaven.com/a/raw_plank_wall |
 
+## AI-generated from our own concept art
+
+Generated with Tripo (tripo3d.ai) from the concept images in `art/concepts/`, then decimated,
+re-materialed with the toon shader and (for the console) cut into moving parts in Blender
+(`tools/blender/rig_console_variants.py`, `tools/blender/place_props.py`).
+
+| Asset | Source image | Used as |
+|-------|--------------|---------|
+| Radio console A | radio-console.png | `public/models/console-a.glb` |
+| Radio console B | radio-console.png | `public/models/console-b.glb` |
+| Oscilloscope (x2 on the scope rack) | oscilloscope.png | station.glb `Scope_Unit_1/2` |
+| Kettle and mug | kettle-mug.png | station.glb `KettleMug` |
+| Notebook | notebook.png | station.glb `Notebook` |
+| Satellite dish, telescope | satellite-dish.png, telescope.png | generated, not yet placed (roof, milestone 8) |
+
 ## Made for this game
 
-Room shell, window, mullions, sill, roof, beams, ladder, shelves, corkboard, rug (and its plaid texture), stove flue:
+Room shell, window, mullions, sill, roof, beams, ladder, shelves, corkboard, rug (and its plaid texture), stove flue,
+the console's meter face, needle and dial pointer:
 scripted in Blender (`tools/blender/`). Sky, stars, aurora, terrain, trees, lake, town lights and clouds are procedural.
 Star positions come from public astronomical catalogue values (RA/Dec/magnitude).
 

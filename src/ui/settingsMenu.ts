@@ -57,6 +57,7 @@ export class SettingsMenu {
           ${toggle('bloom', 'Bloom', s.bloom)}
           ${toggle('filmGrain', 'Film grain', s.filmGrain)}
           ${segmented('textSize', 'Text size', ['small', 'normal', 'large'], s.textSize)}
+          ${segmented('consoleModel', 'Radio console', ['a', 'b'], s.consoleModel)}
         </section>
 
         <section class="ls-pause__group">

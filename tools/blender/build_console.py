@@ -1,6 +1,9 @@
 """
 Lost Signals - radio console (run inside Blender via BlenderMCP).
 
+RETIRED (milestone 4 stand-in). The game now uses the generated consoles from
+rig_console_variants.py; kept for reference only.
+
 STAND-IN BODY + FINAL INTERACTIVE PARTS.
 The wooden case, panel and CRT bridge here are a stand-in until an AI-generated
 mesh from art/concepts/radio-console.png and oscilloscope.png is available
