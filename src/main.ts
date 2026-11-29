@@ -96,7 +96,7 @@ function startGame(slot: number, isNew: boolean) {
   hud.visible = true;
   sitDown(isNew ? 2.4 : 1.6);
   hud.toast(isNew ? `New log started in slot ${slot}` : `Slot ${slot} loaded`);
-  if (isNew) setTimeout(() => hud.toast('Tip: the notebook (press A) explains everything.', 5), 2600);
+  if (isNew) setTimeout(() => hud.toast('Tip: click the notebook on the desk. It explains everything.', 5), 2600);
 }
 
 function quitToTitle() {
@@ -220,8 +220,10 @@ function updateHud() {
     hud.say(
       extra ??
         (rig.name === 'notebook'
-          ? 'click the notebook to open it · <kbd>S</kbd> stand up'
-          : '<kbd>S</kbd> stand up'),
+          ? 'click the notebook to open it · <kbd>D</kbd> back to the radio'
+          : rig.name === 'desk'
+            ? 'click the notebook to look at it · <kbd>S</kbd> stand up'
+            : '<kbd>S</kbd> stand up'),
     );
   } else {
     hud.nav(null, null);

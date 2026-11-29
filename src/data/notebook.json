@@ -19,7 +19,7 @@
     {
       "tab": "Guide",
       "title": "Getting around",
-      "html": "<table><tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>look to the next spot at the desk</td></tr><tr><td><kbd>S</kbd> / <kbd>E</kbd></td><td>stand up and walk (<kbd>WASD</kbd>, mouse to look)</td></tr><tr><td><kbd>E</kbd></td><td>sit back down at the desk</td></tr><tr><td>scroll</td><td>zoom in and out (over a knob: turn it)</td></tr><tr><td><kbd>Space</kbd></td><td>hold the morse key</td></tr><tr><td><kbd>L</kbd></td><td>open this notebook at the log</td></tr><tr><td><kbd>M</kbd></td><td>star map</td></tr><tr><td><kbd>Esc</kbd></td><td>menu, settings, saving</td></tr></table>"
+      "html": "<table><tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>look out the window and back</td></tr><tr><td>click</td><td>the notebook to look at it, again to open it</td></tr><tr><td><kbd>S</kbd> / <kbd>E</kbd></td><td>stand up and walk (<kbd>WASD</kbd>, mouse to look)</td></tr><tr><td><kbd>E</kbd></td><td>sit back down at the desk</td></tr><tr><td>scroll</td><td>zoom in and out (over a knob: turn it)</td></tr><tr><td><kbd>Space</kbd></td><td>hold the morse key</td></tr><tr><td><kbd>L</kbd></td><td>open this notebook at the log</td></tr><tr><td><kbd>M</kbd></td><td>star map</td></tr><tr><td><kbd>Esc</kbd></td><td>menu, settings, saving</td></tr></table>"
     },
     {
       "tab": "Morse",

@@ -51,6 +51,7 @@ export function makeScreenCanvas(w = 512, h = 320) {
   canvas.height = h;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false; // screen planes carry glTF (top-left origin) UVs
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   return { canvas, ctx: canvas.getContext('2d')!, tex };

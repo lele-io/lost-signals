@@ -9,6 +9,10 @@ import type { RadioState } from './RadioState';
  */
 /** Receiver loudness at the speakers relative to the analyser (about -10 dB). */
 const RADIO_OUTPUT = 0.32;
+/** spectrogram picture columns (Hz); Console3D maps the waterfall to 0..WATERFALL_MAX */
+export const IMAGE_BASE = 160;
+export const IMAGE_STEP = 76;
+export const WATERFALL_MAX = 3400;
 
 export class RadioAudio {
   analyser: AnalyserNode | null = null;
@@ -22,6 +26,8 @@ export class RadioAudio {
   private amp!: GainNode;
   private shaper!: WaveShaperNode;
   private ready = false;
+  private bank: { osc: OscillatorNode; gain: GainNode }[] = [];
+  private sum!: GainNode;
   readonly timeData = new Float32Array(1024);
   readonly freqData = new Uint8Array(512);
 
@@ -68,6 +74,7 @@ export class RadioAudio {
     this.osc2.connect(o2g).connect(this.sigGain);
 
     const sum = c.createGain();
+    this.sum = sum;
     this.noiseGain.connect(sum);
     this.crackleGain.connect(sum);
     this.sigGain.connect(sum);
@@ -108,6 +115,29 @@ export class RadioAudio {
     this.ready = true;
   }
 
+  /**
+   * Spectrogram pictures: one sine per bitmap column, IMAGE_BASE + i * IMAGE_STEP Hz,
+   * so the waterfall (0..WATERFALL_MAX Hz across the TV) draws the row that is sounding.
+   */
+  private drawImage(row: boolean[] | null, level: number, t: number) {
+    const c = audio.ctx!;
+    if (row && this.bank.length < row.length) {
+      for (let i = this.bank.length; i < row.length; i++) {
+        const osc = c.createOscillator();
+        osc.frequency.value = IMAGE_BASE + i * IMAGE_STEP;
+        const gain = c.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain).connect(this.sum);
+        osc.start();
+        this.bank.push({ osc, gain });
+      }
+    }
+    if (!this.bank.length) return;
+    const lit = row ? row.filter(Boolean).length : 0;
+    const each = lit ? (level * 0.5) / Math.sqrt(lit) : 0;
+    this.bank.forEach((b, i) => b.gain.gain.setTargetAtTime(row && row[i] ? each : 0, t, 0.01));
+  }
+
   update() {
     if (!this.ready) return;
     const c = audio.ctx!;
@@ -117,7 +147,9 @@ export class RadioAudio {
     const k = 0.04;
     this.noiseGain.gain.setTargetAtTime(on ? r.noiseLevel * 0.55 : 0, t, k);
     this.crackleGain.gain.setTargetAtTime(on ? 0.25 + r.noiseLevel * 0.3 : 0, t, k);
-    this.sigGain.gain.setTargetAtTime(on ? r.sigLevel * 0.4 : 0, t, 0.012);
+    const img = r.imageRow;
+    this.sigGain.gain.setTargetAtTime(on && !img ? r.sigLevel * 0.4 : 0, t, 0.006);
+    this.drawImage(img, on ? r.sigLevel : 0, t);
     this.osc.frequency.setTargetAtTime(r.tone, t, 0.03);
     this.osc2.frequency.setTargetAtTime(r.tone * 2, t, 0.03);
     const filt = r.switches.filter;

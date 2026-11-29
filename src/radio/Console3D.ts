@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Station } from '../world/Station';
 import type { Interaction } from '../core/Interaction';
 import { RadioState, type SwitchId } from './RadioState';
-import { RadioAudio } from './RadioAudio';
+import { IMAGE_BASE, IMAGE_STEP, RadioAudio, WATERFALL_MAX } from './RadioAudio';
 import { crtMaterial, makeScreenCanvas } from './crt';
 import { audio } from '../audio/AudioEngine';
 import radioCfg from '../data/radio.json';
@@ -32,6 +32,7 @@ export class Console3D {
   private keyDown = false;
   private sidetone: { osc: OscillatorNode; gain: GainNode } | null = null;
   private frame = 0;
+  private wfTick = false;
   private switchCount = 0;
   /** controls owned by the game (e.g. the notebook) that survive a re-attach */
   readonly extraControls: Parameters<Interaction['add']>[0][] = [];
@@ -245,7 +246,8 @@ export class Console3D {
     // signal lamp: blink when something is there, steady when locked
     let lamp = 0;
     if (r.switches.power) {
-      if (r.locked) lamp = 1;
+      // locked: the lamp keys along with the signal, so morse can be read by eye
+      if (r.locked) lamp = r.locked.envelope ? 0.12 + 0.88 * r.key : 1;
       else if (r.strength > 0.3) lamp = (Math.sin(t * (6 + r.lockProgress * 14)) > 0 ? 1 : 0.15) * (0.4 + r.lockProgress * 0.6);
     }
     if (this.lampMat) this.lampMat.emissiveIntensity = lamp * 3;
@@ -371,21 +373,31 @@ export class Console3D {
     g.fillText(`${max} MHz`, w - 8, stripH - 2);
     g.textAlign = 'left';
 
-    // waterfall (spectrogram) of the receiver audio, scrolling down
+    // waterfall (spectrogram) of the receiver audio, scrolling down (every other frame:
+    // ~8 s of history, enough to see a whole spectrogram picture at once)
     const wf = this.waterfall.getContext('2d')!;
+    this.wfTick = !this.wfTick;
+    if (this.wfTick) {
     wf.drawImage(this.waterfall, 0, 1);
     const fd = this.sound.freqData;
     const bins = 128;
     for (let i = 0; i < bins; i++) {
       let v: number;
-      if (this.sound.analyser) v = fd[Math.floor((i / bins) * fd.length * 0.6)] / 255;
+      // x spans 0..WATERFALL_MAX Hz (freqData covers 0..nyquist/2 over its length)
+      const hzPerBin = (this.sound.analyser?.context.sampleRate ?? 44100) / 2 / (fd.length * 2);
+      if (this.sound.analyser) v = fd[Math.min(fd.length - 1, Math.floor(((i + 0.5) / bins) * WATERFALL_MAX / hzPerBin))] / 255;
       else {
-        const fHz = (i / bins) * 6000;
-        v = Math.random() * r.noiseLevel * 0.5 + Math.exp(-(((fHz - r.tone) / 120) ** 2)) * r.sigLevel;
+        const fHz = (i / bins) * WATERFALL_MAX;
+        v = Math.random() * r.noiseLevel * 0.5 + (r.imageRow ? 0 : Math.exp(-(((fHz - r.tone) / 120) ** 2)) * r.sigLevel);
+        if (r.imageRow) {
+          const col = Math.round((fHz - IMAGE_BASE) / IMAGE_STEP);
+          if (col >= 0 && col < r.imageRow.length && r.imageRow[col] && Math.abs(fHz - (IMAGE_BASE + col * IMAGE_STEP)) < 30) v += r.sigLevel * 1.2;
+        }
       }
       const a = Math.min(1, v * 1.4);
       wf.fillStyle = `rgb(${Math.round(40 + 215 * a)}, ${Math.round(18 + 150 * a * a)}, ${Math.round(10 + 40 * a)})`;
       wf.fillRect((i / bins) * w, 0, w / bins + 1, 1);
+    }
     }
     g.drawImage(this.waterfall, 0, stripH + 10, w, h - stripH - 10);
     tex.needsUpdate = true;

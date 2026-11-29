@@ -1,0 +1,207 @@
+import { MORSE, norm, pretty } from '../game/morse';
+import { keywordDecode, shift, type LiveSignal } from '../game/signals';
+import senders from '../data/senders.json';
+
+export interface DecoderState {
+  /** 0..1 of one full pass received while locked */
+  progress: number;
+  transcript: string;
+  hintsUsed: number;
+  complete: boolean;
+}
+
+/**
+ * The cipher terminal (green CRT text). Shows what the receiver captured for the
+ * locked signal (a morse tape, cipher text, pulse groups, or "watch the waterfall"),
+ * tools for the signal type (shift wheel, keyword alphabet), a transcript field,
+ * a check button and three progressive hints.
+ */
+export class Decoder {
+  private root: HTMLDivElement;
+  private open = false;
+  private sig: LiveSignal | null = null;
+  private st: DecoderState | null = null;
+  private shiftK = 0;
+  private keyword = '';
+  onCheck?: (sig: LiveSignal, text: string) => { ok: boolean; words?: boolean[] };
+  onHint?: (sig: LiveSignal) => string | null;
+  onSavePartial?: (sig: LiveSignal, text: string) => void;
+  onClose?: () => void;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'ls-term';
+    this.root.hidden = true;
+    parent.appendChild(this.root);
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!this.open) return;
+        if (e.key === 'Escape') {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          this.close();
+        }
+        // typing in the terminal must not move the camera or key the morse
+        e.stopPropagation();
+      },
+      true,
+    );
+  }
+
+  get isOpen() {
+    return this.open;
+  }
+
+  show(sig: LiveSignal, st: DecoderState) {
+    this.sig = sig;
+    this.st = st;
+    this.open = true;
+    this.root.hidden = false;
+    this.shiftK = 0;
+    this.keyword = '';
+    this.render();
+  }
+
+  close() {
+    if (!this.open) return;
+    const input = this.root.querySelector<HTMLTextAreaElement>('.ls-term__in');
+    if (input && this.sig && !this.st?.complete && input.value.trim()) this.onSavePartial?.(this.sig, input.value);
+    this.open = false;
+    this.root.hidden = true;
+    this.onClose?.();
+  }
+
+  /** Live refresh while open (reception progress). */
+  tick() {
+    if (!this.open || !this.sig || !this.st) return;
+    const bar = this.root.querySelector<HTMLElement>('.ls-term__bar i');
+    const body = this.root.querySelector<HTMLElement>('.ls-term__rx');
+    if (bar) bar.style.width = `${Math.round(this.st.progress * 100)}%`;
+    if (body && body.dataset.full !== String(this.st.progress >= 1)) this.renderRx();
+  }
+
+  private renderRx() {
+    const rx = this.root.querySelector<HTMLElement>('.ls-term__rx');
+    if (!rx || !this.sig || !this.st) return;
+    const full = this.st.progress >= 1;
+    rx.dataset.full = String(full);
+    const d = this.sig.def;
+    if (!full) {
+      rx.innerHTML = `<span class="dim">receiving… keep the signal locked and clean for one full pass</span>`;
+      return;
+    }
+    if (d.kind === 'morse' || d.kind === 'coords') {
+      // tape: one cell per letter, words separated
+      const words = d.text.toUpperCase().split(/\s+/);
+      rx.innerHTML = words
+        .map((w) => `<span class="ls-term__word">${[...w].map((c) => `<span class="ls-term__sym">${pretty(MORSE[c] ?? '')}</span>`).join('')}</span>`)
+        .join('<span class="ls-term__gap">/</span>');
+    } else if (d.kind === 'cipher') {
+      rx.innerHTML = `<div class="ls-term__ct">${this.sig.received}</div>`;
+    } else if (d.kind === 'pattern') {
+      rx.innerHTML = `<div class="ls-term__ct">${this.sig.received}</div><div class="dim">${d.pattern?.question ?? ''}</div>`;
+    } else {
+      rx.innerHTML = `<span class="dim">no text in this one. Watch the waterfall on the TV (lower half) while it plays.</span>`;
+    }
+  }
+
+  private render() {
+    const sig = this.sig!;
+    const st = this.st!;
+    const d = sig.def;
+    const who = (senders.senders as Record<string, { name: string }>)[st.complete ? d.sender : 'unknown']?.name ?? 'unknown';
+    const tools =
+      d.kind === 'cipher'
+        ? d.cipher?.type === 'shift'
+          ? `<div class="ls-term__tool"><label>shift wheel <input type="range" min="0" max="25" value="0" class="ls-term__shift"><output>0</output></label>
+             <div class="ls-term__preview"></div><button type="button" class="ls-term__use">use this reading</button></div>`
+          : `<div class="ls-term__tool"><label>keyword <input type="text" class="ls-term__kw" maxlength="20" spellcheck="false" autocomplete="off"></label>
+             <div class="ls-term__alpha"></div><div class="ls-term__preview"></div><button type="button" class="ls-term__use">use this reading</button></div>`
+        : '';
+    this.root.innerHTML = `
+      <div class="ls-term__panel">
+        <header><span>DECODER · ${d.freq.toFixed(3)} MHz · ${d.kind.toUpperCase()}</span><span>from: ${who}</span></header>
+        <div class="ls-term__bar"><i></i></div>
+        <div class="ls-term__rx"></div>
+        ${tools}
+        <label class="ls-term__label">${st.complete ? 'decoded' : d.kind === 'pattern' ? 'your answer' : 'your transcript'}</label>
+        <textarea class="ls-term__in" rows="2" spellcheck="false" ${st.complete ? 'readonly' : ''}>${st.transcript}</textarea>
+        <div class="ls-term__result"></div>
+        <div class="ls-term__hints">${d.hints.slice(0, st.hintsUsed).map((h, i) => `<div><b>hint ${i + 1}</b> ${h}</div>`).join('')}</div>
+        <footer>
+          <button type="button" class="ls-term__hint" ${st.hintsUsed >= 3 || st.complete ? 'disabled' : ''}>hint (${3 - st.hintsUsed} left)</button>
+          <span class="grow"></span>
+          <button type="button" class="ls-term__close">close <kbd>Esc</kbd></button>
+          <button type="button" class="ls-term__check" ${st.complete ? 'disabled' : ''}>check</button>
+        </footer>
+      </div>`;
+    this.renderRx();
+    this.tick();
+    const input = this.root.querySelector<HTMLTextAreaElement>('.ls-term__in')!;
+    const result = this.root.querySelector<HTMLElement>('.ls-term__result')!;
+    if (st.complete) result.innerHTML = `<span class="ok">✓ logged</span> ${d.story}`;
+    else setTimeout(() => input.focus(), 50);
+
+    const preview = this.root.querySelector<HTMLElement>('.ls-term__preview');
+    const updatePreview = () => {
+      if (!preview) return;
+      const ct = sig.received;
+      preview.textContent =
+        this.st!.progress < 1 ? '' : d.cipher?.type === 'shift' ? shift(ct, -this.shiftK) : this.keyword ? keywordDecode(ct, this.keyword) : ct;
+    };
+    const sh = this.root.querySelector<HTMLInputElement>('.ls-term__shift');
+    sh?.addEventListener('input', () => {
+      this.shiftK = Number(sh.value);
+      sh.nextElementSibling!.textContent = sh.value;
+      updatePreview();
+    });
+    const kw = this.root.querySelector<HTMLInputElement>('.ls-term__kw');
+    kw?.addEventListener('input', () => {
+      this.keyword = kw.value.toUpperCase().replace(/[^A-Z]/g, '');
+      const al = this.root.querySelector<HTMLElement>('.ls-term__alpha');
+      if (al) al.textContent = this.keyword ? `ABCDEFGHIJKLMNOPQRSTUVWXYZ\n${keywordAlphabetPreview(this.keyword)}` : '';
+      updatePreview();
+    });
+    updatePreview();
+    this.root.querySelector('.ls-term__use')?.addEventListener('click', () => {
+      if (preview?.textContent) input.value = preview.textContent;
+    });
+    this.root.querySelector('.ls-term__close')?.addEventListener('click', () => this.close());
+    this.root.querySelector('.ls-term__hint')?.addEventListener('click', () => {
+      this.onHint?.(sig);
+      this.st!.transcript = input.value;
+      this.render();
+    });
+    this.root.querySelector('.ls-term__check')?.addEventListener('click', () => {
+      if (this.st!.progress < 1) {
+        result.innerHTML = '<span class="bad">nothing received yet.</span>';
+        return;
+      }
+      const r = this.onCheck?.(sig, input.value);
+      if (!r) return;
+      if (r.ok) {
+        this.st!.transcript = norm(input.value);
+        this.render();
+      } else if (r.words) {
+        const words = norm(input.value).split(' ');
+        result.innerHTML =
+          '<span class="bad">not quite:</span> ' +
+          words.map((w, i) => `<span class="${r.words![i] ? 'ok' : 'bad'}">${w || '·'}</span>`).join(' ') +
+          (r.words.length > words.length ? ' <span class="bad">…missing words</span>' : '');
+      } else result.innerHTML = '<span class="bad">that doesn’t fit.</span>';
+    });
+  }
+}
+
+function keywordAlphabetPreview(k: string) {
+  const seen = new Set<string>();
+  let out = '';
+  for (const c of k + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+    if (!seen.has(c)) {
+      seen.add(c);
+      out += c;
+    }
+  }
+  return out;
+}

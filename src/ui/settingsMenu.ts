@@ -77,7 +77,7 @@ export class SettingsMenu {
         <section class="ls-pause__group">
           <h3>Controls</h3>
           <dl class="ls-keys">
-            <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>look to the next spot at the desk</dd>
+            <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>look out the window and back</dd>
             <dt>click &amp; drag</dt><dd>turn knobs (drag around them), move sliders</dd>
             <dt>click</dt><dd>flip switches · open the notebook</dd>
             <dt>scroll</dt><dd>zoom (over a knob: turn it)</dd>

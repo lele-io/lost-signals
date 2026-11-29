@@ -13,7 +13,14 @@ export interface SignalDef {
   envelope?: (t: number) => number;
   /** 0..1, 1 = fully faded (urgent signals degrade) */
   decay?: number;
+  /** image signals: bitmap rows (top-first) drawn on the waterfall, seconds per row, loop period */
+  rows?: boolean[][];
+  rowSeconds?: number;
+  period?: number;
 }
+
+/** Kinds that are a keyed carrier: silent thumps until the BFO makes them a tone. */
+const KEYED = new Set(['carrier', 'morse', 'pulse', 'coords', 'pattern']);
 
 export type SwitchId = 'power' | 'filter' | 'agc' | 'bfo' | 'scan' | 'rec';
 
@@ -50,6 +57,11 @@ export class RadioState {
   offsetKhz = 999;
   lockProgress = 0;      // 0..1
   locked: SignalDef | null = null;
+  /** current keying state of the nearest signal (0/1), for the lamp and audio */
+  key = 0;
+  /** image signals: which waterfall columns sound right now (null = none) */
+  imageRow: boolean[] | null = null;
+  time = 0;
   private listeners = new Set<(e: { type: 'lock' | 'unlock'; signal: SignalDef }) => void>();
 
   get freq(): number {
@@ -86,6 +98,9 @@ export class RadioState {
   }
 
   step(dt: number, t: number) {
+    this.time = t;
+    this.imageRow = null;
+    this.key = 0;
     if (!this.switches.power) {
       this.strength = 0;
       this.clarity = 0;
@@ -112,16 +127,25 @@ export class RadioState {
       const bw = best.bandwidthKhz;
       const tuning = Math.exp(-((bestOff / bw) ** 2));
       const env = best.envelope ? best.envelope(t) : 1;
+      this.key = env;
       level = best.strength * tuning * (1 - (best.decay ?? 0) * 0.85);
       // beat note slides with the tuning offset; BFO makes it audible
       const signedOff = (this.freq - best.freq) * 1000;
       this.tone = Math.min(2600, Math.max(90, best.toneHz + signedOff * 140));
-      if (!this.switches.bfo && (best.kind === 'carrier' || best.kind === 'morse' || best.kind === 'pulse')) {
+      if (!this.switches.bfo && KEYED.has(best.kind)) {
         // without the BFO a CW carrier is only a dull thump in the static
         level *= 0.35;
         this.tone = 70;
       }
-      this.sigLevel = level * (0.25 + 0.75 * env);
+      const keyed = best.kind !== 'carrier';
+      this.sigLevel = level * (keyed ? 0.03 + 0.97 * env : 0.25 + 0.75 * env);
+      if (best.rows && best.rowSeconds && best.period && env > 0) {
+        // play the picture bottom row first: the waterfall scrolls down, so it ends up upright
+        const x = ((t % best.period) + best.period) % best.period;
+        const i = Math.floor(x / best.rowSeconds);
+        if (i < best.rows.length) this.imageRow = best.rows[best.rows.length - 1 - i];
+        this.sigLevel = level;
+      }
     } else {
       this.sigLevel = 0;
     }
@@ -162,6 +186,13 @@ export class RadioState {
       this.lockProgress = Math.max(0, this.lockProgress - dt / (cfg.seconds * 0.6));
       if (this.locked && this.lockProgress <= 0) this.unlock();
     }
+  }
+
+  /** Drop any lock (e.g. when tonight's signal list changes under the dial). */
+  resetLock() {
+    this.lockProgress = 0;
+    this.clarity = 0;
+    if (this.locked) this.unlock();
   }
 
   private unlock() {

@@ -1,0 +1,121 @@
+{
+  "_comment": "Story signals in unlock order. A signal becomes receivable once the signal named in 'after' is decoded (none = available from the start). The daily system (milestone 9) will add seeded signals on top. Kinds: morse (decode the keying), cipher (received as text, break the cipher), pattern (count pulses / read binary), coords (morse coordinates, then plot on the star map and confirm with the dish), image (a word drawn on the spectrogram waterfall). 'answer' is compared after normalising (letters, digits, single spaces).",
+  "signals": [
+    {
+      "id": "lantern-1", "sender": "lantern", "kind": "morse",
+      "freq": 7.214, "bandwidthKhz": 4, "strength": 0.9, "toneHz": 640, "wpm": 9,
+      "text": "CQ CQ DE LANTERN",
+      "hints": [
+        "Flip BFO on and listen: short and long beeps. The notebook's Morse tab has the card.",
+        "It starts with the most common call there is: two letters, repeated twice.",
+        "CQ CQ DE L _ _ _ _ _ _ (seven letters, it's the sender's name)"
+      ],
+      "story": "Someone is calling. Anyone. The call sign is LANTERN.",
+      "reward": 1
+    },
+    {
+      "id": "lantern-2", "sender": "lantern", "kind": "morse", "after": "lantern-1",
+      "freq": 9.62, "bandwidthKhz": 3.5, "strength": 0.75, "toneHz": 700, "wpm": 9,
+      "text": "IS ANYONE LISTENING AR",
+      "hints": [
+        "Four groups. The last one is a two-letter sign-off from the notebook's list.",
+        "The first word is two letters, the second six. It's a question.",
+        "IS ANYONE L _ _ _ _ _ _ _ AR"
+      ],
+      "story": "LANTERN asks if anyone is listening. You are.",
+      "reward": 1
+    },
+    {
+      "id": "wren-1", "sender": "wren", "kind": "cipher", "after": "lantern-2",
+      "freq": 12.3, "bandwidthKhz": 3, "strength": 0.7, "toneHz": 820,
+      "cipher": { "type": "shift", "key": 3 },
+      "text": "HELLO LISTENER I AM WREN",
+      "hints": [
+        "Every letter is moved by the same amount. Turn the shift wheel until words appear.",
+        "Look at the lone letter in the middle: it should become I or A.",
+        "Shift back by 3."
+      ],
+      "story": "A second voice. Wren writes in shifted letters and seems delighted you can read them.",
+      "reward": 2
+    },
+    {
+      "id": "chorus-1", "sender": "chorus", "kind": "pattern", "after": "wren-1",
+      "freq": 15.1, "bandwidthKhz": 3, "strength": 0.72, "toneHz": 900,
+      "pattern": { "mode": "sequence", "groups": [2, 3, 5, 7, 11, 13], "question": "The pulses come in groups. What number comes next?" },
+      "answer": "17",
+      "text": "17",
+      "hints": [
+        "Count the pulses in each group and write the numbers down.",
+        "2, 3, 5, 7, 11, 13: none of them can be divided by anything but 1 and themselves.",
+        "The next prime after 13."
+      ],
+      "story": "The Chorus counts in primes. 17. A frequency, maybe? Something is waiting near 17 MHz.",
+      "reward": 2
+    },
+    {
+      "id": "lantern-3", "sender": "lantern", "kind": "coords", "after": "chorus-1",
+      "freq": 17.0, "bandwidthKhz": 3, "strength": 0.68, "toneHz": 610, "wpm": 9,
+      "text": "RA 18H 37M DEC 38 47",
+      "coords": { "ra": 279.23, "dec": 38.78, "label": "near Vega" },
+      "hints": [
+        "Morse again, but full of numbers. The card has 0-9 on the right.",
+        "RA (hours, minutes) then DEC (degrees, minutes).",
+        "RA 18H 37M DEC 3_ 4_  then press M and mark it on the star map."
+      ],
+      "story": "LANTERN sent a position in the sky. Plot it (M), then point the dish at it.",
+      "reward": 3
+    },
+    {
+      "id": "wren-2", "sender": "wren", "kind": "cipher", "after": "lantern-3",
+      "freq": 11.05, "bandwidthKhz": 3, "strength": 0.66, "toneHz": 760,
+      "cipher": { "type": "keyword", "key": "LANTERN" },
+      "text": "THE LANTERN IS NOT A PERSON",
+      "hints": [
+        "Not a shift this time. Wren likes keyword alphabets; the notebook explains them.",
+        "The keyword is a name you have already logged twice.",
+        "Keyword: LANTERN"
+      ],
+      "story": "Wren knows something about LANTERN that you don't.",
+      "reward": 3
+    },
+    {
+      "id": "chorus-2", "sender": "chorus", "kind": "pattern", "after": "wren-2",
+      "freq": 19.44, "bandwidthKhz": 2.5, "strength": 0.62, "toneHz": 980,
+      "pattern": { "mode": "binary", "word": "WE SEE", "question": "Long pulse = 1, short = 0, five per group. Read the groups as letters (A=1)." },
+      "text": "WE SEE",
+      "hints": [
+        "Write each group of five as 1s and 0s, then add up 16 8 4 2 1.",
+        "The first group is 10111 = 23 = W.",
+        "W E _ S _ E (a space comes through as an empty group)"
+      ],
+      "story": "The Chorus speaks in binary now. WE SEE. See what?",
+      "reward": 3
+    },
+    {
+      "id": "wren-3", "sender": "wren", "kind": "image", "after": "chorus-2",
+      "freq": 22.8, "bandwidthKhz": 4, "strength": 0.7, "toneHz": 1200,
+      "image": { "word": "LOOK UP" },
+      "text": "LOOK UP",
+      "hints": [
+        "This one isn't for your ears. Watch the lower half of the TV.",
+        "Clean the signal well (filter wide open, gain moderate) and wait for a full pass.",
+        "Two words, four and two letters. An instruction."
+      ],
+      "story": "Wren drew letters with sound. LOOK UP.",
+      "reward": 3
+    },
+    {
+      "id": "chorus-3", "sender": "chorus", "kind": "coords", "after": "wren-3",
+      "freq": 24.6, "bandwidthKhz": 2.5, "strength": 0.6, "toneHz": 880, "wpm": 10,
+      "text": "RA 20H 41M DEC 45 17",
+      "coords": { "ra": 310.36, "dec": 45.28, "label": "near Deneb" },
+      "hints": [
+        "Numbers in morse again. Same layout as LANTERN's coordinates.",
+        "RA 20H 41M ...",
+        "RA 20H 41M DEC 45 17, then plot it with M."
+      ],
+      "story": "The Chorus points somewhere too. Two marks on the map now.",
+      "reward": 4
+    }
+  ]
+}

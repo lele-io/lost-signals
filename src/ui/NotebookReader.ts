@@ -21,6 +21,7 @@ export class NotebookReader {
   private spread = 0; // index of the left page
   private pages: Page[] = [];
   getLog: () => LogEntry[] = () => [];
+  private sort: 'date' | 'sender' = 'date';
   onClose?: () => void;
   onPage?: (page: number) => void;
 
@@ -64,13 +65,31 @@ export class NotebookReader {
 
   private build() {
     const ref = (notebook.pages as Page[]).slice();
-    const log = this.getLog();
     const names = senders.senders as Record<string, { name: string }>;
+    const raw = this.getLog();
+    const log =
+      this.sort === 'date'
+        ? [...raw].sort((a, b) => (a.decodedAt ?? a.receivedAt).localeCompare(b.decodedAt ?? b.receivedAt))
+        : [...raw].sort((a, b) => a.sender.localeCompare(b.sender) || a.receivedAt.localeCompare(b.receivedAt));
+    // open threads: senders with decoded messages, and how many are unfinished
+    const threads = Object.entries(
+      raw.reduce<Record<string, { done: number; open: number }>>((acc, e) => {
+        const k = e.sender;
+        acc[k] ??= { done: 0, open: 0 };
+        if (e.complete) acc[k].done++;
+        else acc[k].open++;
+        return acc;
+      }, {}),
+    )
+      .map(([k, v]) => `${names[k]?.name ?? k}: ${v.done} decoded${v.open ? `, ${v.open} unfinished` : ''}`)
+      .join(' · ');
+    const bar = `<div class="ls-logbar">sort by <button type="button" data-sort="date" class="${this.sort === 'date' ? 'is-on' : ''}">date</button><button type="button" data-sort="sender" class="${this.sort === 'sender' ? 'is-on' : ''}">sender</button></div>${threads ? `<div class="ls-threads">${threads}</div>` : ''}`;
     const logPages: Page[] = [];
     if (!log.length) {
       logPages.push({ tab: 'Log', title: 'Log', html: "<p class='note'>Nothing logged yet. Lock onto a signal and decode it; it'll be written down here.</p>" });
     } else {
       const per = 3;
+      // the first page also carries the sort bar
       for (let i = 0; i < log.length; i += per) {
         const html = log
           .slice(i, i + per)
@@ -84,7 +103,7 @@ export class NotebookReader {
             </div>`;
           })
           .join('');
-        logPages.push({ tab: 'Log', title: i === 0 ? 'Log' : 'Log, cont.', html });
+        logPages.push({ tab: 'Log', title: i === 0 ? 'Log' : 'Log, cont.', html: i === 0 ? bar + html : html });
       }
     }
     this.pages = [...ref, ...logPages];
@@ -130,6 +149,14 @@ export class NotebookReader {
     this.root.querySelector('.ls-book__corner--l')?.addEventListener('click', () => this.flip(-1));
     this.root.querySelector('.ls-book__corner--r')?.addEventListener('click', () => this.flip(1));
     this.root.querySelector('.ls-book__close')?.addEventListener('click', () => this.close());
+    this.root.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.sort = b.dataset.sort as 'date' | 'sender';
+        this.build();
+        this.goTab('Log');
+        this.render(0);
+      }),
+    );
     this.onPage?.(this.spread);
   }
 }

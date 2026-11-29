@@ -148,8 +148,9 @@ def lantern_colours(mat_name):
 def screen_on(name, coll, parent, x0, x1, z0, z1):
     """Canvas plane over a painted screen; coords in the parent's local space (-Y faces the viewer)."""
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    ok, loc, _, _ = parent.ray_cast(Vector((cx, -5, cz)), Vector((0, 1, 0)))
-    y = (loc.y if ok else -0.1) - 0.002
+    # in front of the most forward point of the (curved) glass inside the screen rectangle
+    ys = [v.co.y for v in parent.data.vertices if x0 <= v.co.x <= x1 and z0 <= v.co.z <= z1]
+    y = (min(ys) if ys else -0.1) - 0.003
     bm = bmesh.new()
     w, h = x1 - x0, z1 - z0
     vs = [bm.verts.new(v) for v in ((-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2))]
@@ -247,8 +248,8 @@ def run():
     tv = load_file(os.path.join(SRC, "vintage-tv.glb"), "Scan_Monitor", 0.34, 0.3, coll, "M_ScanTV")
     place(tv, 0.52, 2.24, -13)
     bpy.context.view_layer.update()
-    kt = 0.34 / 0.415  # screen in the 0.415 m source, origin at bottom centre
-    screen_on("Screen_Spectrum", coll, tv, -0.150 * kt, 0.098 * kt, 0.150 * kt, 0.350 * kt)
+    # glass measured on a front ortho render of the placed (0.34 m) TV, origin at bottom centre
+    screen_on("Screen_Spectrum", coll, tv, -0.124, 0.084, 0.078, 0.232)
     out["tv_faces"] = len(tv.data.polygons)
 
     # ---- right back: books + candle, armillary sphere, lantern ----
@@ -321,6 +322,11 @@ def run():
 
     # ---- roof deck: dish + telescope (milestone 8) ----
     roof(coll, out)
+    # re-runs leave the previous props' data behind: purge it so the export stays small
+    for _ in range(3):
+        for coll_ in (bpy.data.meshes, bpy.data.materials, bpy.data.images):
+            for d in [d for d in coll_ if d.users == 0]:
+                coll_.remove(d)
     return out
 
 
@@ -332,10 +338,11 @@ def roof(coll, out):
     ro = bpy.data.objects.get("Roof_Outer")
     mn, mx = bounds(ro)
     apex = mx.z
-    # the deck sits a little below the apex on posts; the apex pokes through its centre hatch
-    deck_z = apex - 0.35
+    # the deck sits just above the roof's apex
+    deck_z = apex + 0.02
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=40, radius1=1.6, radius2=1.6, depth=0.08)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)   # caps must face out (single-sided toon)
     me = bpy.data.meshes.new("Roof_Deck")
     bm.to_mesh(me)
     bm.free()
@@ -383,7 +390,7 @@ def roof(coll, out):
     vp = bpy.data.objects.get("VP_Roof")
     vt = bpy.data.objects.get("VP_Roof_Target")
     if vp and vt:
-        vp.location = Vector((-0.6, -1.25, deck_z + 1.62))
-        vt.location = Vector((0.4, 0.9, deck_z + 1.1))
+        vp.location = Vector((-1.05, -0.85, deck_z + 1.45))   # frames the dish with the sky behind it
+        vt.location = Vector((0.55, 0.45, deck_z + 1.0))
     marker("Anchor_RoofDeck", (0, 0, deck_z + 0.04))
     out["deck_z"] = round(deck_z, 3)
