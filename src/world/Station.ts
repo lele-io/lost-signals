@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { atmosphere } from './atmosphere';
 import { CorkboardCanvas } from './corkboard';
 import { createFairyLights } from './fairyLights';
@@ -37,7 +38,28 @@ const TINTS: Record<string, { color?: string; mult?: number; emissive?: number }
 };
 
 /** Props that get an inverted-hull ink outline. */
-const OUTLINED = ['Desk', 'Chair', 'Stove', 'Bookshelf', 'Bed', 'DeskLamp', 'BookStack', 'Corkboard', 'Ladder', 'Scope_Unit_1', 'Scope_Unit_2', 'KettleMug'];
+const OUTLINED = ['Desk', 'Chair', 'Stove', 'Bookshelf', 'Bed', 'DeskLamp', 'BookStack', 'Corkboard', 'Ladder'];
+/** AI-generated props: dense, faceted meshes get a thinner hull on smoothed normals. */
+export const OUTLINED_FINE = ['Scope_Unit_1', 'Scope_Unit_2', 'KettleMug', 'Console_Body'];
+
+/**
+ * Outline hull geometry: vertices welded by position and normals re-averaged, so the
+ * pushed-out shell stays closed and doesn't cut through the surface at UV seams and
+ * hard edges (which shows as flickering black lines on scanned/generated meshes).
+ */
+const hullCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function hullGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let h = hullCache.get(g);
+  if (!h) {
+    const pos = new THREE.BufferGeometry();
+    pos.setAttribute('position', g.getAttribute('position'));
+    if (g.index) pos.setIndex(g.index);
+    h = mergeVertices(pos, 1e-4);
+    h.computeVertexNormals();
+    hullCache.set(g, h);
+  }
+  return h;
+}
 
 export interface StationViewpoint {
   name: string;
@@ -56,6 +78,7 @@ export class Station {
   readonly lampGlow: THREE.Mesh;
   private ramp = makeRamp();
   private outlineMat: THREE.ShaderMaterial;
+  private outlineFineMat: THREE.ShaderMaterial;
   private glassMat: THREE.ShaderMaterial;
   objects = new Map<string, THREE.Object3D>();
   readonly corkboard = new CorkboardCanvas();
@@ -88,6 +111,8 @@ export class Station {
         void main() { gl_FragColor = vec4(uColor, 1.0); }`,
       side: THREE.BackSide,
     });
+    this.outlineFineMat = this.outlineMat.clone();
+    this.outlineFineMat.uniforms.uWidth.value = 0.0022;
     this.glassMat = new THREE.ShaderMaterial({
       uniforms: { uMoonDir: atmosphere.uMoonDir, uTime: atmosphere.uTime },
       vertexShader: /* glsl */ `
@@ -192,9 +217,11 @@ export class Station {
   }
 
   /** Toon-material every mesh under `root` and give the named props an ink outline hull. */
-  prepare(root: THREE.Object3D, outlinedNames: string[]) {
+  prepare(root: THREE.Object3D, outlinedNames: string[], fineNames: string[] = OUTLINED_FINE) {
     const outlined = new Set<THREE.Object3D>();
+    const fine = new Set<THREE.Object3D>();
     for (const name of outlinedNames) root.getObjectByName(name)?.traverse((c) => outlined.add(c));
+    for (const name of fineNames) root.getObjectByName(name)?.traverse((c) => fine.add(c));
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
@@ -209,8 +236,9 @@ export class Station {
       mesh.material = this.toonFrom(src);
       mesh.castShadow = !/^Room_|^Roof_|Glass|Rug|_Cap$/.test(mesh.name);
       mesh.receiveShadow = true;
-      if (outlined.has(mesh)) {
-        const hull = new THREE.Mesh(mesh.geometry, this.outlineMat);
+      if (outlined.has(mesh) || fine.has(mesh)) {
+        const isFine = fine.has(mesh);
+        const hull = new THREE.Mesh(isFine ? hullGeometry(mesh.geometry) : mesh.geometry, isFine ? this.outlineFineMat : this.outlineMat);
         hull.name = `${mesh.name}_outline`;
         hull.raycast = () => {};
         mesh.add(hull);

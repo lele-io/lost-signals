@@ -16,7 +16,7 @@ export function loadConsole(station: Station, variant: ConsoleVariant): Promise<
     p = Station.gltf(`${import.meta.env.BASE_URL}models/console-${variant}.glb`).then((gltf) => {
       const root = gltf.scene;
       root.name = `Console_${variant.toUpperCase()}`;
-      station.prepare(root, ['Console_Body']);
+      station.prepare(root, []);
       return root;
     });
     cache.set(variant, p);

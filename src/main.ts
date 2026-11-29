@@ -10,6 +10,7 @@ import { settings } from './settings/settings';
 import { Interaction } from './core/Interaction';
 import { Console3D } from './radio/Console3D';
 import { loadConsole } from './radio/consoleModels';
+import { audio } from './audio/AudioEngine';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLDivElement;
@@ -85,7 +86,7 @@ if (debug) {
     interaction.update(simT + loopT);
     renderer.render(dt);
   };
-  Object.assign(window, { __ls: { world, rig, camera, renderer, THREE, bench, step, settings } });
+  Object.assign(window, { __ls: { world, rig, camera, renderer, THREE, bench, step, settings, audio } });
 }
 
 const interaction = new Interaction(camera, canvas, ui);

@@ -4,8 +4,8 @@ import { settings, type Settings } from '../settings/settings';
  * Web Audio backbone. The context starts on the first user gesture (browser rule).
  * Buses: master <- music, static (radio), sfx. Volumes follow the settings store.
  */
-/** Overall output level before the limiter (0.25 = about -12 dB of headroom). */
-const OUTPUT_TRIM = 0.25;
+/** Overall output level before the limiter (0.2 = about -14 dB of headroom). */
+const OUTPUT_TRIM = 0.2;
 
 export class AudioEngine {
   ctx: AudioContext | null = null;

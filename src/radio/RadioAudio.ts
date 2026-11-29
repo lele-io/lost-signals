@@ -7,6 +7,9 @@ import type { RadioState } from './RadioState';
  *   -> high-pass (slider 1) -> low-pass (slider 2) -> gain knob -> soft clip -> analyser -> radio bus
  * The analyser feeds the oscilloscope, so what you see is what you hear.
  */
+/** Receiver loudness at the speakers relative to the analyser (about -10 dB). */
+const RADIO_OUTPUT = 0.32;
+
 export class RadioAudio {
   analyser: AnalyserNode | null = null;
   private noiseGain!: GainNode;
@@ -87,8 +90,16 @@ export class RadioAudio {
     this.analyser.fftSize = 2048;
     this.analyser.smoothingTimeConstant = 0.6;
 
+    // the analyser sees the full-level signal (the scope needs it); what reaches the
+    // speakers is turned well down and softened so static is a bed, not a blast
+    const soften = c.createBiquadFilter();
+    soften.type = 'lowpass';
+    soften.frequency.value = 3800;
+    soften.Q.value = 0.5;
+    const out = c.createGain();
+    out.gain.value = RADIO_OUTPUT;
     sum.connect(this.hp).connect(this.lp).connect(this.amp).connect(this.shaper).connect(this.analyser);
-    this.analyser.connect(audio.radio);
+    this.analyser.connect(soften).connect(out).connect(audio.radio);
 
     noise.start();
     crackle.start();
