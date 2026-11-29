@@ -4,13 +4,63 @@ Run against the untouched station.blend with Blender's --background --python.
 The script exports the revised Station scene and leaves the source .blend intact.
 """
 import bpy
+import bmesh
 import math
 import runpy
 import sys
 from pathlib import Path
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def roof_passage(scene, fixtures):
+    # Cut the same shaft through the ceiling, roof skin and deck. Bisecting
+    # keeps the original UVs on the open roof and ceiling meshes.
+    for name in ("Room_Ceiling", "Roof_Outer", "Roof_Deck", "Room_Beams"):
+        obj = scene.objects[name]
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        world, local = obj.matrix_world, obj.matrix_world.inverted()
+        for axis, coordinate in ((0, -0.39), (0, 0.39), (1, -1.44), (1, -0.62), (2, 4.1)):
+            p, n = Vector(), Vector()
+            p[axis], n[axis] = coordinate, 1
+            bmesh.ops.bisect_plane(
+                bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
+                dist=0.00001, plane_co=local @ p, plane_no=world.to_3x3().transposed() @ n,
+            )
+        faces = []
+        for face in bm.faces:
+            x, y, z = world @ face.calc_center_median()
+            if abs(x) < 0.389 and -1.439 < y < -0.621 and z > 4.101:
+                faces.append(face)
+        bmesh.ops.delete(bm, geom=faces, context="FACES")
+        bm.to_mesh(obj.data)
+        bm.free()
+
+    for name in ("Ladder", "Ladder_Rungs"):
+        ladder = scene.objects[name]
+        world, local = ladder.matrix_world, ladder.matrix_world.inverted()
+        for vertex in ladder.data.vertices:
+            p = world @ vertex.co
+            rise = p.z / 4.0
+            p.y += rise * 0.80
+            p.z *= 1.36
+            vertex.co = local @ p
+        ladder.data.update()
+
+    hatch = scene.objects["Roof_Hatch"]
+    points = [hatch.matrix_world @ Vector(corner) for corner in hatch.bound_box]
+    center = sum(points, Vector()) / len(points)
+    hatch.matrix_world = (Matrix.Translation((0, -1.44, 5.81))
+                          @ Matrix.Rotation(math.radians(62), 4, "X")
+                          @ Matrix.Translation(-center) @ hatch.matrix_world)
+    for side in (-1, 1):
+        rail = fixtures["beveled_box"](
+            f"Roof_Hatch_Rail_{side}", (0.06, 0.82, 0.14),
+            hatch.users_collection[0], hatch.data.materials[0], 0.012,
+        )
+        rail.location = (0.41 * side, -1.03, 5.49)
 
 
 def run():
@@ -35,6 +85,7 @@ def run():
     surface.matrix_world = board_transform
     # A flat frame needs standoffs to meet the round wall.
     fixtures = runpy.run_path(str(ROOT / "tools/blender/build_fixtures.py"))
+    roof_passage(scene, fixtures)
     backing = fixtures["beveled_box"](
         "Corkboard_Back", (0.027, 1.055, 0.695),
         frame.users_collection[0], frame.data.materials[0], 0.005,

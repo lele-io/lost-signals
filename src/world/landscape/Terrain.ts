@@ -52,8 +52,8 @@ void main() {
   float lit = smoothstep(0.0, 0.08, ndl);
   float hi = smoothstep(0.38, 0.48, ndl);
 
-  vec3 snowLit = vec3(0.92, 0.95, 1.25);
-  vec3 snowMid = vec3(0.55, 0.58, 1.0);
+  vec3 snowLit = vec3(0.52, 0.61, 0.94);
+  vec3 snowMid = vec3(0.35, 0.41, 0.77);
   vec3 snowShade = vec3(0.13, 0.15, 0.44);
   vec3 rockLit = vec3(0.24, 0.22, 0.44);
   vec3 rockShade = vec3(0.05, 0.05, 0.13);
@@ -83,7 +83,7 @@ void main() {
 export function createTerrain(quality: 'low' | 'medium' | 'high'): THREE.Mesh {
   const segA = { low: 600, medium: 900, high: 1200 }[quality];
   const segR = { low: 180, medium: 240, high: 320 }[quality];
-  const r0 = 3, r1 = 3200;
+  const r1 = 3200;
   const verts = (segA + 1) * (segR + 1);
   const pos = new Float32Array(verts * 3);
   const snowA = new Float32Array(verts);
@@ -91,7 +91,7 @@ export function createTerrain(quality: 'low' | 'medium' | 'high'): THREE.Mesh {
   const mask = new Noise2D(23);
 
   for (let j = 0; j <= segR; j++) {
-    const r = r0 + (r1 - r0) * Math.pow(j / segR, 1.8);
+    const r = r1 * Math.pow(j / segR, 1.8);
     for (let i = 0; i <= segA; i++) {
       const a = (i / segA) * Math.PI * 2;
       const x = Math.sin(a) * r;
@@ -111,7 +111,8 @@ export function createTerrain(quality: 'low' | 'medium' | 'high'): THREE.Mesh {
       const b = a + 1;
       const c = a + (segA + 1);
       const d = c + 1;
-      index.push(a, c, b, b, c, d);
+      if (j > 0) index.push(a, b, c);
+      index.push(b, d, c);
     }
   }
 

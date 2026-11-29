@@ -15,6 +15,7 @@ import { audio } from './audio/AudioEngine';
 import { StationAudio } from './audio/StationAudio';
 import { skyWatch, startSkyWatch } from './game/skyEvents';
 import { Player } from './core/Player';
+import { RoofAccess } from './core/RoofAccess';
 import { Hud } from './ui/Hud';
 import { MainMenu } from './ui/MainMenu';
 import { NotebookReader } from './ui/NotebookReader';
@@ -94,9 +95,10 @@ let paused = false;
 let dragging = false;
 let consoleUi: Console3D | null = null;
 let session: Session | null = null;
+const roofAccess = new RoofAccess(player, camera, world, ui, () => session?.data, () => session?.save());
 
-const overlayOpen = () => paused || book.isOpen || title.isOpen || (session?.overlayOpen ?? false);
-menu.blocked = () => book.isOpen || title.isOpen || (session?.overlayOpen ?? false);
+const overlayOpen = () => paused || book.isOpen || title.isOpen || roofAccess.notebookOpen || (session?.overlayOpen ?? false);
+menu.blocked = () => book.isOpen || title.isOpen || roofAccess.climbing || roofAccess.scoping || roofAccess.notebookOpen || (session?.overlayOpen ?? false);
 menu.onToggle = (open) => {
   paused = open;
   rig.enabled = !open && !dragging;
@@ -137,6 +139,7 @@ function quitToTitle() {
   session?.save();
   session?.dispose();
   session = null;
+  roofAccess.reset();
   player.exit();
   mode = 'title';
   menu.inGame = false;
@@ -166,6 +169,7 @@ setInterval(() => session?.save(), 30000);
 // ---------------------------------------------------------------- sitting / standing
 
 function sitDown(seconds = 1.2) {
+  roofAccess.reset();
   player.exit();
   mode = 'seated';
   rig.zoom = 1;
@@ -181,18 +185,29 @@ function standUp() {
   const at = new THREE.Vector3((cb.min.x + cb.max.x) / 2, 0, cb.max.z + 0.42);
   const look = db.getCenter(new THREE.Vector3());
   player.zoom = 1;
+  roofAccess.walkInside();
   player.enter(at, look);
   mode = 'walking';
   interaction.enabled = false;
 }
 
 window.addEventListener('keydown', (e) => {
-  if (overlayOpen() || mode === 'title' || e.repeat) return;
+  if (overlayOpen() || mode === 'title' || roofAccess.climbing || e.repeat) return;
   const k = e.key.toLowerCase();
+  if (roofAccess.scoping) {
+    if (k === 'escape' || k === 'e') roofAccess.closeScope();
+    else if (k === ' ') { e.preventDefault(); roofAccess.mark(); }
+    else if (k === 'n') roofAccess.openNotebook();
+    return;
+  }
   if (mode === 'seated' && (k === 's' || k === 'arrowdown' || k === 'e') && !dragging) {
     standUp();
-  } else if (mode === 'walking' && k === 'e' && nearChair()) {
+  } else if (mode === 'walking' && k === 'e' && roofAccess.interact()) {
+    return;
+  } else if (mode === 'walking' && k === 'e' && !roofAccess.onRoof && nearChair()) {
     sitDown();
+  } else if (mode === 'walking' && roofAccess.onRoof && k === 'n') {
+    roofAccess.openNotebook();
   } else if (k === 'l') {
     openBook('Log');
   } else if (k === 'm') {
@@ -249,9 +264,9 @@ hud.onRight = () => {
 function updateHud() {
   morseCard.sync(mode === 'seated' && rig.name === 'desk' && !overlayOpen(), !!session?.morsePinned);
   morseSheet.visible = !!session?.morsePinned;
-  hud.observing = rig.transitioning ? undefined : session?.observingSource;
+  hud.observing = roofAccess.scoping ? roofAccess.sight : rig.transitioning ? undefined : session?.observingSource;
   if (mode === 'title') return;
-  hud.showDaily = mode === 'seated' && !overlayOpen();
+  hud.showDaily = (mode === 'seated' || roofAccess.onRoof) && !roofAccess.scoping && !overlayOpen();
   if (overlayOpen()) {
     hud.nav(null, null);
     hud.say(session?.isObserving ? '<kbd>Esc</kbd> leave the telescope' : '');
@@ -273,14 +288,13 @@ function updateHud() {
     );
   } else {
     hud.nav(null, null);
-    hud.cross = player.locked;
-    hud.say(
-      nearChair()
-        ? '<kbd>E</kbd> sit at the desk'
-        : player.locked
-          ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> hurry'
-          : 'click to look around',
-    );
+    hud.cross = (player.locked || roofAccess.scoping) && !roofAccess.climbing;
+    const action = roofAccess.action;
+    if (roofAccess.climbing) hud.say('Climbing the ladder…');
+    else if (roofAccess.scoping) hud.say(`${player.locked ? '' : 'Click to aim · '}<kbd>Space</kbd> mark star · ${roofAccess.markedCount} marked · <kbd>N</kbd> constellation notebook · <kbd>E</kbd> leave telescope`);
+    else if (action) hud.say(`<kbd>E</kbd> ${action}`);
+    else if (!roofAccess.onRoof && nearChair()) hud.say('<kbd>E</kbd> sit at the desk');
+    else hud.say(player.locked ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> hurry' : 'Click to look around');
   }
 }
 
@@ -294,7 +308,11 @@ let simT = 0;
 function tick(dt: number, t: number) {
   world.update(dt, t);
   player.controlsEnabled = !overlayOpen();
-  if (mode === 'walking') player.update(dt);
+  if (roofAccess.climbing) roofAccess.update(dt);
+  else if (mode === 'walking') {
+    player.update(dt);
+    roofAccess.update(dt);
+  }
   else rig.update(dt);
   consoleUi?.update(dt, t, mode !== 'title', mode === 'walking' || rig.name === 'desk' || rig.name === 'notebook');
   session?.update(dt, t);
@@ -311,7 +329,7 @@ loop.add((dt, t) => {
     interaction.enabled = false;
   }
   stationAudio.skyEvent = session?.hasSkyEvent ?? !!eventPreview;
-  stationAudio.update(camera, mode !== 'title', rig.name === 'roof' || rig.name === 'optics', consoleUi?.radio.weatherNoise ?? 0);
+  stationAudio.update(camera, mode !== 'title', roofAccess.onRoof || rig.name === 'roof' || rig.name === 'optics', consoleUi?.radio.weatherNoise ?? 0);
   interaction.update(t);
   updateHud();
   renderer.render(dt);
@@ -342,7 +360,7 @@ if (debug) {
     renderer.render(dt);
   };
   Object.assign(window, {
-    __ls: { world, rig, camera, renderer, THREE, bench, step, settings, audio, player, hud, title, book, menu,
+    __ls: { world, rig, camera, renderer, THREE, bench, step, settings, audio, player, roofAccess, hud, title, book, menu,
       get session() { return session; }, startGame, standUp, sitDown, get mode() { return mode; } },
   });
 }
@@ -373,7 +391,8 @@ world.ready
     const solids = ['Desk', 'Bed', 'Stove', 'Bookshelf', 'Ladder', 'Chair']
       .map((n) => world.stationModel.objects.get(n))
       .filter((o): o is THREE.Object3D => !!o);
-    player.setRoom(new THREE.Vector3(0, STATION_Y, 0), STATION_Y, 2.66, solids);
+    roofAccess.configure(STATION_Y, solids);
+    roofAccess.walkInside();
 
     // the notebook on the desk: click it to look at it, click again to open it
     const nb = world.stationModel.objects.get('Notebook');

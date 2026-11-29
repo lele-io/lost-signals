@@ -346,3 +346,7 @@ kbd {
   color: #cee2ff;
   font: 0.82rem var(--mono);
 }
+
+.ls-constellation { max-width: 480px; }
+.ls-constellation ul { margin: 0 0 14px; padding-left: 20px; }
+.ls-constellation input { font: inherit; color: inherit; padding: 7px; margin: 0 8px 12px 0; background: #241a2a; border: 1px solid #a77853; }

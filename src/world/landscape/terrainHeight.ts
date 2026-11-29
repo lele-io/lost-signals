@@ -38,9 +38,12 @@ export function terrainHeight(x: number, z: number): number {
   const valley = smoothstep(220, 500, r) * (1 - smoothstep(850, 1150, r));
   h += (ridges - 0.22) * amp * (1 - valley * 0.85) + detail;
 
-  // Flattened summit where the station stands.
-  const summit = 1 - smoothstep(6, 16, r);
-  return h * (1 - summit);
+  // Flat under the foundation, with an irregular shoulder beyond it.
+  const edge = r + 3 * warp.fbm(x * 0.08, z * 0.08, 3);
+  const summit = 1 - smoothstep(4, 18, edge);
+  const nearRock = noise.fbm(x * 0.19, z * 0.19, 3) * 1.85
+    * smoothstep(3.5, 8, r) * (1 - smoothstep(15, 44, r));
+  return h * (1 - summit) + nearRock;
 }
 
 /** Slope normal y-component via finite differences. */

@@ -69,6 +69,7 @@ export class Player {
   yaw = 0;
   pitch = 0;
   zoom = 1;
+  scopeEye: THREE.Vector3 | null = null;
   private keys = new Set<string>();
   private obstacles: Box2[] = [];
   private center = new THREE.Vector3();
@@ -94,7 +95,7 @@ export class Player {
     document.addEventListener('mousemove', (e) => {
       if (!this.active || !this.controlsEnabled || document.pointerLockElement !== dom) return;
       this.yaw -= e.movementX * 0.0022;
-      this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - e.movementY * 0.0022));
+      this.pitch = Math.max(-1.54, Math.min(1.54, this.pitch - e.movementY * 0.0022));
     });
   }
 
@@ -103,10 +104,11 @@ export class Player {
   }
 
   /** Room geometry: centre + floor height (world), wall radius, furniture to collide with. */
-  setRoom(center: THREE.Vector3, floorY: number, radius: number, solids: THREE.Object3D[]) {
+  setRoom(center: THREE.Vector3, floorY: number, radius: number, solids: THREE.Object3D[], bodyRadius = 0.19) {
     this.center.copy(center);
     this.floorY = floorY;
     this.roomRadius = radius;
+    this.radius = bodyRadius;
     this.obstacles = solids.map((object) => footprint(object, floorY)).filter((box) => box !== undefined);
   }
 
@@ -153,7 +155,7 @@ export class Player {
     if (k.has('KeyD') || k.has('ArrowRight')) s += 1;
     if (k.has('KeyA') || k.has('ArrowLeft')) s -= 1;
     const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 2.4 : 1.4) * dt;
-    if (f || s) {
+    if ((f || s) && !this.scopeEye) {
       const len = Math.hypot(f, s);
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
@@ -162,9 +164,9 @@ export class Player {
     }
 
     const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
-    const pos = this.pos.clone();
+    const pos = (this.scopeEye ?? this.pos).clone();
     pos.y += Math.sin(this.bob) * 0.012;
-    const fov = this.baseFov / this.zoom;
+    const fov = (this.scopeEye ? 22 : this.baseFov) / this.zoom;
     if (this.blend < 1) {
       this.blend = Math.min(1, this.blend + dt / 0.9);
       const e = this.blend < 0.5 ? 4 * this.blend ** 3 : 1 - (-2 * this.blend + 2) ** 3 / 2;
