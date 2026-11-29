@@ -33,9 +33,11 @@ export class Console3D {
   private sidetone: { osc: OscillatorNode; gain: GainNode } | null = null;
   private frame = 0;
   private switchCount = 0;
+  /** controls owned by the game (e.g. the notebook) that survive a re-attach */
+  readonly extraControls: Parameters<Interaction['add']>[0][] = [];
   private model: THREE.Object3D | null = null;
 
-  constructor(private station: Station, private interaction: Interaction) {
+  constructor(station: Station, private interaction: Interaction) {
     this.radio.signals = radioCfg.demo.map((s) => ({
       ...s,
       envelope: s.kind === 'pulse' ? (t: number) => ((t * 2.2) % 1 < 0.35 ? 1 : 0) : undefined,
@@ -97,18 +99,22 @@ export class Console3D {
       lamp.add(this.lampLight);
     }
     this.registerControls(this.interaction);
-    this.seatScopeRack();
+    for (const c of this.extraControls) this.interaction.add(c);
   }
 
-  /** Lift the scope rack so it sits on top of whichever console body is active. */
-  private seatScopeRack() {
-    const rack = this.station.objects.get('ScopeRack');
-    const body = this.o.get('Console_Body');
-    if (!rack || !body) return;
-    body.updateWorldMatrix(true, true);
-    const top = new THREE.Box3().setFromObject(body).max.y;
-    const rackY = rack.getWorldPosition(new THREE.Vector3()).y;
-    rack.position.y += top - rackY - 0.004;
+  /**
+   * Circular knob drag: the knob turns by the angle the pointer sweeps around the
+   * knob's centre on screen, so it follows the mouse. Clockwise on screen = positive.
+   */
+  private sweep(name: string, dx: number, dy: number, x: number, y: number): number {
+    const obj = this.o.get(name);
+    if (!obj) return 0;
+    const c = this.interaction.screenOf(obj);
+    if (Math.hypot(x - c.x, y - c.y) < 10) return 0; // too close to the centre to read an angle
+    let d = Math.atan2(y - c.y, x - c.x) - Math.atan2(y - dy - c.y, x - dx - c.x);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
   }
 
   private registerControls(ix: Interaction) {
@@ -120,19 +126,19 @@ export class Console3D {
     add('Dial_Frequency', {
       kind: 'knob',
       hint: () => `FREQUENCY  ${r.freq.toFixed(3)} MHz`,
-      onDrag: (dx, dy) => this.detent(() => r.turnDial((dx - dy) * 0.006)),
+      onDrag: (dx, dy, x, y) => this.detent(() => r.turnDial(this.sweep('Dial_Frequency', dx, dy, x, y))),
       onWheel: (d) => this.detent(() => r.turnDial(-d * 0.04)),
     });
     add('Knob_FineTune', {
       kind: 'knob',
       hint: () => `FINE TUNE  ${r.fineKhz >= 0 ? '+' : ''}${r.fineKhz.toFixed(2)} kHz`,
-      onDrag: (dx, dy) => r.turnFine((dx - dy) * 0.01),
+      onDrag: (dx, dy, x, y) => r.turnFine(this.sweep('Knob_FineTune', dx, dy, x, y)),
       onWheel: (d) => r.turnFine(-d * 0.15),
     });
     add('Knob_Gain', {
       kind: 'knob',
       hint: () => `GAIN  ${Math.round(r.gain * 100)}%`,
-      onDrag: (dx, dy) => r.turnGain((dx - dy) * 0.01),
+      onDrag: (dx, dy, x, y) => r.turnGain(this.sweep('Knob_Gain', dx, dy, x, y)),
       onWheel: (d) => r.turnGain(-d * 0.12),
     });
     add('Slider_Filter1', {

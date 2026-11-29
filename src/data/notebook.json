@@ -1,0 +1,65 @@
+{
+  "_comment": "Reference pages of the operator's notebook. Each page: tab (section), title, html (simple markup; <kbd>, <b>, <i>, <table>, <ul> are styled). The Log section is generated from the save file and appended after these.",
+  "pages": [
+    {
+      "tab": "Guide",
+      "title": "Read me first",
+      "html": "<p>You're the night operator at the Kestrel Ridge listening station. Most nights the band is only static. Some nights it isn't.</p><p>Your job: <b>find</b> each signal, <b>clean</b> it, <b>decode</b> it, and <b>log</b> it here. Then work out where it came from.</p><p class='note'>Whoever had this post before me left pages of notes. They're good notes. Keep them.</p>"
+    },
+    {
+      "tab": "Guide",
+      "title": "Tuning in",
+      "html": "<ol><li>Watch the <b>TV</b> on the right: the top strip is the whole band. Bumps are signals.</li><li>Turn the <b>big dial</b>. Drag around it in a circle, or use the scroll wheel over it. The cream line on the TV shows where you are.</li><li>As you get close, the <b>needle</b> climbs and a tone rises out of the hiss.</li><li>Morse and pulses are silent carriers until you flip <b>BFO</b> on.</li><li>Use <b>fine tune</b> (left knob) to drop the last few kHz.</li><li>When the red <b>lamp</b> stops blinking and glows, you're locked.</li></ol>"
+    },
+    {
+      "tab": "Guide",
+      "title": "Cleaning static",
+      "html": "<ul><li><b>FLT</b> switch turns on the band filter. The two sliders set its low and high edges. Squeeze them around the tone.</li><li><b>Gain</b> (middle knob): too low and the needle never wakes; past three-quarters the static blooms and swallows everything.</li><li><b>AGC</b> evens out the level for you, at the cost of a little clarity.</li><li>The <b>oscilloscope</b> shows what you hear. A clean signal draws a steady wave.</li></ul><p class='note'>Weak or fading signals need a clean filter. Don't rush the sliders.</p>"
+    },
+    {
+      "tab": "Guide",
+      "title": "Getting around",
+      "html": "<table><tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>look to the next spot at the desk</td></tr><tr><td><kbd>S</kbd> / <kbd>E</kbd></td><td>stand up and walk (<kbd>WASD</kbd>, mouse to look)</td></tr><tr><td><kbd>E</kbd></td><td>sit back down at the desk</td></tr><tr><td>scroll</td><td>zoom in and out (over a knob: turn it)</td></tr><tr><td><kbd>Space</kbd></td><td>hold the morse key</td></tr><tr><td><kbd>L</kbd></td><td>open this notebook at the log</td></tr><tr><td><kbd>M</kbd></td><td>star map</td></tr><tr><td><kbd>Esc</kbd></td><td>menu, settings, saving</td></tr></table>"
+    },
+    {
+      "tab": "Morse",
+      "title": "Morse code card",
+      "html": "<table class='morse'><tr><td>A</td><td>·−</td><td>N</td><td>−·</td><td>0</td><td>−−−−−</td></tr><tr><td>B</td><td>−···</td><td>O</td><td>−−−</td><td>1</td><td>·−−−−</td></tr><tr><td>C</td><td>−·−·</td><td>P</td><td>·−−·</td><td>2</td><td>··−−−</td></tr><tr><td>D</td><td>−··</td><td>Q</td><td>−−·−</td><td>3</td><td>···−−</td></tr><tr><td>E</td><td>·</td><td>R</td><td>·−·</td><td>4</td><td>····−</td></tr><tr><td>F</td><td>··−·</td><td>S</td><td>···</td><td>5</td><td>·····</td></tr><tr><td>G</td><td>−−·</td><td>T</td><td>−</td><td>6</td><td>−····</td></tr><tr><td>H</td><td>····</td><td>U</td><td>··−</td><td>7</td><td>−−···</td></tr><tr><td>I</td><td>··</td><td>V</td><td>···−</td><td>8</td><td>−−−··</td></tr><tr><td>J</td><td>·−−−</td><td>W</td><td>·−−</td><td>9</td><td>−−−−·</td></tr><tr><td>K</td><td>−·−</td><td>X</td><td>−··−</td><td>.</td><td>·−·−·−</td></tr><tr><td>L</td><td>·−··</td><td>Y</td><td>−·−−</td><td>?</td><td>··−−··</td></tr><tr><td>M</td><td>−−</td><td>Z</td><td>−−··</td><td>/</td><td>−··−·</td></tr></table>"
+    },
+    {
+      "tab": "Morse",
+      "title": "Reading it by ear",
+      "html": "<ul><li>A <b>dit</b> (·) is short. A <b>dah</b> (−) is three dits long.</li><li>Short gap = same letter. Gap of three = next letter. Gap of seven = next word.</li><li>The red lamp blinks along with the keying, so you can read it with your eyes too.</li><li>The decoder screen writes down what you tap; you only need to read the letters.</li></ul><p><b>Common groups</b></p><table><tr><td>CQ</td><td>calling anyone</td></tr><tr><td>DE</td><td>from (DE K7R = from K7R)</td></tr><tr><td>AR</td><td>end of message</td></tr><tr><td>SOS</td><td>you know this one</td></tr></table>"
+    },
+    {
+      "tab": "Ciphers",
+      "title": "Shift (Caesar)",
+      "html": "<p>Every letter moves the same number of places along the alphabet.</p><p class='mono'>ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>DEFGHIJKLMNOPQRSTUVWXYZABC  (shift 3)</p><p>To decode, shift back. Short words help: a lone letter is almost always A or I. <b>THE</b> and <b>AND</b> are common.</p><p class='note'>The cipher wheel on the terminal does the shifting. You just have to find the number.</p>"
+    },
+    {
+      "tab": "Ciphers",
+      "title": "Keyword alphabets",
+      "html": "<p>Write the keyword (no repeated letters), then the rest of the alphabet in order:</p><p class='mono'>keyword LANTERN → LANTER BCDFGHIJKMOPQSUVWXYZ</p><p>That row replaces A–Z. To decode, find each cipher letter in the row and read the plain letter above it.</p><p class='note'>Keywords turn up inside earlier messages. Check the log.</p>"
+    },
+    {
+      "tab": "Patterns",
+      "title": "Counting pulses",
+      "html": "<p>Some signals don't speak, they count. Write down the groups of pulses and look for the rule:</p><table><tr><td>primes</td><td>2 3 5 7 11 13 17 19 23…</td></tr><tr><td>Fibonacci</td><td>1 1 2 3 5 8 13 21 34…</td></tr><tr><td>squares</td><td>1 4 9 16 25 36 49…</td></tr><tr><td>powers of 2</td><td>1 2 4 8 16 32 64…</td></tr></table><p>Numbers often turn into letters with <b>A=1 … Z=26</b>.</p>"
+    },
+    {
+      "tab": "Patterns",
+      "title": "Binary",
+      "html": "<p>Long pulse = 1, short pulse = 0. Read groups of five, left to right:</p><table><tr><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td></tr></table><p>10100 = 16 + 4 = 20 = <b>T</b>.</p>"
+    },
+    {
+      "tab": "Stars",
+      "title": "Coordinates",
+      "html": "<p>Positions in the sky come as <b>right ascension</b> (RA, in hours 0–24, going east) and <b>declination</b> (Dec, degrees, +90 at the pole).</p><p class='mono'>RA 18h 37m  Dec +38° 47′  = Vega</p><p>Press <kbd>M</kbd> for the star map, put the cross on the coordinates and mark it. Then point the dish to confirm.</p>"
+    },
+    {
+      "tab": "Stars",
+      "title": "Pictures in the noise",
+      "html": "<p>The lower half of the TV is a <b>waterfall</b>: time runs downward, pitch runs left to right. A signal that changes pitch draws a shape as it falls.</p><p>If a transmission sounds like a sweeping whistle, stop tuning and watch the waterfall. Some of them are drawings.</p>"
+    }
+  ]
+}

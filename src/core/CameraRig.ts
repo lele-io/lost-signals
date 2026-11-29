@@ -26,6 +26,8 @@ export class CameraRig {
   private tmpQ = new THREE.Quaternion();
   private tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
   enabled = true;
+  /** scroll-wheel zoom multiplier (1 = the viewpoint's own field of view) */
+  zoom = 1;
   onArrive?: (name: string) => void;
 
   constructor(readonly camera: THREE.PerspectiveCamera) {
@@ -59,9 +61,10 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  go(name: string, seconds = 1.4) {
+  /** Ease to a viewpoint (also from wherever the camera is now, e.g. after walking). */
+  go(name: string, seconds = 1.4, force = false) {
     const v = this.views.get(name);
-    if (!v || v === this.current) return;
+    if (!v || (v === this.current && !force)) return;
     this.from.pos.copy(this.camera.position);
     this.from.quat.copy(this.camera.quaternion);
     this.from.fov = this.camera.fov;
@@ -91,12 +94,17 @@ export class CameraRig {
       const e = this.t < 0.5 ? 4 * this.t ** 3 : 1 - (-2 * this.t + 2) ** 3 / 2; // easeInOutCubic
       this.camera.position.lerpVectors(this.from.pos, v.position, e);
       this.camera.quaternion.slerpQuaternions(this.from.quat, targetQuat, e);
-      this.camera.fov = this.from.fov + ((v.fov ?? 55) - this.from.fov) * e;
+      this.camera.fov = this.from.fov + ((v.fov ?? 55) / this.zoom - this.from.fov) * e;
       this.camera.updateProjectionMatrix();
       if (this.t >= 1) this.onArrive?.(v.name);
     } else {
       this.camera.position.copy(v.position);
       this.camera.quaternion.copy(targetQuat);
+      const fov = (v.fov ?? 55) / this.zoom;
+      if (Math.abs(this.camera.fov - fov) > 1e-3) {
+        this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 12);
+        this.camera.updateProjectionMatrix();
+      }
     }
   }
 }

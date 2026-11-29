@@ -14,7 +14,10 @@ All models were re-materialed with the game's shared toon shader and palette; mo
 | Stylized Medieval Bed | RipeR | CC BY 4.0 | https://sketchfab.com/3d-models/d958bb9c5df448bd81d72bab7a2d3de4 | |
 | Old Books Stack / Spell Books | wallstreetgoat | CC BY 4.0 | https://sketchfab.com/3d-models/9c333216a8de4b3699a81c88db1904f0 | |
 | Stylized Potted Ivy | Meemoe_ | CC BY 4.0 | https://sketchfab.com/3d-models/b7442c395ff943e19f3bbad32f6fa02f | |
-| Stylized Desk Lamp | MatthewTheoblad | CC BY 4.0 | https://sketchfab.com/3d-models/c4c277adfd2742e3a4550ef3b299b9a5 | recoloured red to amber |
+| vintage wooden television with antennas | harishvinakollu | CC BY 4.0 | https://sketchfab.com/3d-models/4b2714474b694dc8894d923b1e2ba066 | scan / spectrogram monitor; decimated |
+| 1950s Lantern | titaniumammas69 | CC BY 4.0 | https://sketchfab.com/3d-models/3af0bcc904094f5fb745d7bd1885a9d9 | decimated, flat palette colours |
+| Headphones stylized | marcinc53 | CC BY 4.0 | https://sketchfab.com/3d-models/2081cee4281d449a824b70c5e7af69ad | darkened |
+| Armillary Sphere | chloerobyn | CC BY 4.0 | https://sketchfab.com/3d-models/22e92fc349eb4f8f9091d9d081d57177 | decimated |
 
 ## Textures (Poly Haven, CC0)
 
@@ -31,12 +34,12 @@ re-materialed with the toon shader and (for the console) cut into moving parts i
 
 | Asset | Source image | Used as |
 |-------|--------------|---------|
-| Radio console A | radio-console.png | `public/models/console-a.glb` |
-| Radio console B | radio-console.png | `public/models/console-b.glb` |
-| Oscilloscope (x2 on the scope rack) | oscilloscope.png | station.glb `Scope_Unit_1/2` |
+| Radio console | radio-console.png | `public/models/console-a.glb` |
+| Oscilloscope | oscilloscope.png | station.glb `Scope_Unit` |
+| Desk lamp | (owner's Tripo generation) | station.glb `DeskLamp` |
 | Kettle and mug | kettle-mug.png | station.glb `KettleMug` |
 | Notebook | notebook.png | station.glb `Notebook` |
-| Satellite dish, telescope | satellite-dish.png, telescope.png | generated, not yet placed (roof, milestone 8) |
+| Satellite dish, telescope | satellite-dish.png, telescope.png | station.glb `Dish`, `Telescope` on the roof deck |
 
 ## Made for this game
 

@@ -53,8 +53,8 @@ def texture_budget():
 
 def run():
     texture_budget()
-    b = lamp_bulb()
     lb = bpy.data.objects.get("Light_DeskLamp")
+    b = None if (lb and lb.get("manual")) else lamp_bulb()
     if b is not None and lb:
         lb.location = b
     glass = bpy.data.objects.get("Window_Glass")

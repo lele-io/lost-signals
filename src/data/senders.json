@@ -1,0 +1,21 @@
+{
+  "_comment": "Story senders. Each has its own voice and preferred signal style. Story branching / endings arrive in milestone 10; until then signals reference these keys.",
+  "senders": {
+    "unknown": { "name": "unknown sender", "style": "", "voice": "" },
+    "lantern": {
+      "name": "The Lantern",
+      "style": "morse",
+      "voice": "Slow, formal, patient. Signs every message LANTERN. Sounds like an old lighthouse keeper who has been counting nights for a very long time."
+    },
+    "chorus": {
+      "name": "The Chorus",
+      "style": "pattern",
+      "voice": "Many voices at once. Speaks in numbers: primes, sequences, binary. Never says 'I'."
+    },
+    "wren": {
+      "name": "Wren",
+      "style": "cipher",
+      "voice": "Quick, curious, a little lonely. Uses shift and keyword ciphers and leaves the keys inside earlier messages. Signs off with a small bird: ^v^."
+    }
+  }
+}

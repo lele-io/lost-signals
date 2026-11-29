@@ -10,8 +10,6 @@ export interface Settings {
   filmGrain: boolean;
   volume: { master: number; music: number; static: number };
   textSize: 'small' | 'normal' | 'large';
-  /** Which AI-generated radio console model sits on the desk (art comparison toggle). */
-  consoleModel: 'a' | 'b';
   systems: {
     urgentSignals: boolean;
     timedSignals: boolean;
@@ -29,7 +27,6 @@ export const DEFAULT_SETTINGS: Settings = {
   filmGrain: true,
   volume: { master: 0.6, music: 0.6, static: 0.5 },
   textSize: 'normal',
-  consoleModel: 'b',
   systems: { urgentSignals: true, timedSignals: true, skyEvents: true, weather: true },
 };
 

@@ -9,6 +9,14 @@ export class SettingsMenu {
   private root: HTMLDivElement;
   private open = false;
   onToggle?: (open: boolean) => void;
+  /** in-game actions (hidden on the title screen) */
+  inGame = false;
+  onSave?: () => void;
+  onExport?: () => void;
+  onImport?: () => void;
+  onQuit?: () => void;
+  /** Esc is ignored while this returns true (e.g. the notebook handles it) */
+  blocked: () => boolean = () => false;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -22,7 +30,7 @@ export class SettingsMenu {
     this.applyTextSize();
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.toggle();
+      if (e.key === 'Escape' && !this.blocked()) this.toggle();
     });
   }
 
@@ -57,7 +65,6 @@ export class SettingsMenu {
           ${toggle('bloom', 'Bloom', s.bloom)}
           ${toggle('filmGrain', 'Film grain', s.filmGrain)}
           ${segmented('textSize', 'Text size', ['small', 'normal', 'large'], s.textSize)}
-          ${segmented('consoleModel', 'Radio console', ['a', 'b'], s.consoleModel)}
         </section>
 
         <section class="ls-pause__group">
@@ -68,6 +75,21 @@ export class SettingsMenu {
         </section>
 
         <section class="ls-pause__group">
+          <h3>Controls</h3>
+          <dl class="ls-keys">
+            <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>look to the next spot at the desk</dd>
+            <dt>click &amp; drag</dt><dd>turn knobs (drag around them), move sliders</dd>
+            <dt>click</dt><dd>flip switches · open the notebook</dd>
+            <dt>scroll</dt><dd>zoom (over a knob: turn it)</dd>
+            <dt><kbd>Space</kbd></dt><dd>hold the morse key</dd>
+            <dt><kbd>S</kbd> / <kbd>E</kbd></dt><dd>stand up · <kbd>E</kbd> sit back down</dd>
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk (standing) · <kbd>Shift</kbd> hurry · click to look</dd>
+            <dt><kbd>L</kbd></dt><dd>notebook (log)</dd>
+            <dt><kbd>M</kbd></dt><dd>star map</dd>
+          </dl>
+        </section>
+
+        <section class="ls-pause__group">
           <h3>Systems</h3>
           ${toggle('systems.urgentSignals', 'Urgent signals', s.systems.urgentSignals)}
           ${toggle('systems.timedSignals', 'Timed signals', s.systems.timedSignals)}
@@ -75,9 +97,19 @@ export class SettingsMenu {
           ${toggle('systems.weather', 'Weather', s.systems.weather)}
         </section>
 
+        ${this.inGame ? `<section class="ls-pause__group">
+          <h3>Log book</h3>
+          <div class="ls-row ls-row--btns">
+            <button type="button" data-action="save" class="ls-btn ls-btn--ghost">Save now</button>
+            <button type="button" data-action="export" class="ls-btn ls-btn--ghost">Export save</button>
+            <button type="button" data-action="import" class="ls-btn ls-btn--ghost">Import save</button>
+          </div>
+        </section>` : ''}
+
         <footer class="ls-pause__foot">
           <button type="button" data-action="reset" class="ls-btn ls-btn--ghost">Restore defaults</button>
-          <button type="button" data-action="resume" class="ls-btn">Resume</button>
+          ${this.inGame ? '<button type="button" data-action="quit" class="ls-btn ls-btn--ghost">Save &amp; quit to title</button>' : ''}
+          <button type="button" data-action="resume" class="ls-btn">${this.inGame ? 'Resume' : 'Back'}</button>
         </footer>
       </div>`;
 
@@ -104,6 +136,13 @@ export class SettingsMenu {
       this.render();
     });
     this.root.querySelector('[data-action="resume"]')?.addEventListener('click', () => this.toggle(false));
+    this.root.querySelector('[data-action="save"]')?.addEventListener('click', () => this.onSave?.());
+    this.root.querySelector('[data-action="export"]')?.addEventListener('click', () => this.onExport?.());
+    this.root.querySelector('[data-action="import"]')?.addEventListener('click', () => this.onImport?.());
+    this.root.querySelector('[data-action="quit"]')?.addEventListener('click', () => {
+      this.toggle(false);
+      this.onQuit?.();
+    });
   }
 }
 

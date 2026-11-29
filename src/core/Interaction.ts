@@ -4,8 +4,8 @@ export interface Interactable {
   object: THREE.Object3D;
   kind: 'knob' | 'slider' | 'switch' | 'key' | 'button';
   hint: () => string;
-  /** drag delta in screen pixels (dx, dy) */
-  onDrag?: (dx: number, dy: number) => void;
+  /** drag delta in screen pixels (dx, dy) plus the pointer's client position (x, y) */
+  onDrag?: (dx: number, dy: number, x: number, y: number) => void;
   onWheel?: (delta: number) => void;
   onClick?: () => void;
   onPress?: (down: boolean) => void;
@@ -69,6 +69,19 @@ export class Interaction {
     }, { passive: false });
   }
 
+  /** True when the pointer is over a control that uses the scroll wheel. */
+  get wantsWheel() {
+    return this.enabled && !!this.hovered?.onWheel;
+  }
+
+  /** Client-space position of an object's centre (for circular knob dragging). */
+  screenOf(obj: THREE.Object3D): { x: number; y: number } {
+    const box = new THREE.Box3().setFromObject(obj);
+    const p = box.getCenter(new THREE.Vector3()).project(this.camera);
+    const r = this.dom.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
   /** Forget every registered control (used when the console model is swapped). */
   clear() {
     this.up();
@@ -104,7 +117,7 @@ export class Interaction {
       const dx = e.clientX - this.last.x;
       const dy = e.clientY - this.last.y;
       this.last = { x: e.clientX, y: e.clientY };
-      this.active.onDrag?.(dx, dy);
+      this.active.onDrag?.(dx, dy, e.clientX, e.clientY);
       this.showHint(this.active);
     }
   }

@@ -1,28 +1,26 @@
 import type { CameraRig } from './CameraRig';
 
 /**
- * Keyboard navigation between fixed viewpoints (WASD / arrows).
- * Left/right walk around the room; up looks out (desk -> window -> roof);
- * down comes back toward the desk.
+ * Seated viewpoints at the desk, left to right. A / D (or arrows, or the HUD chips)
+ * step through them; S / E stand up (handled by the game).
  */
-const RING = ['corkboard', 'notebook', 'desk', 'window'];
-const UP: Record<string, string> = { desk: 'window', notebook: 'desk', window: 'roof', corkboard: 'desk' };
-const DOWN: Record<string, string> = { window: 'desk', roof: 'window', desk: 'notebook', corkboard: 'desk' };
+export const SEATED = ['notebook', 'desk', 'window'] as const;
+export const LABEL: Record<string, string> = { notebook: 'notebook', desk: 'radio', window: 'window' };
+
+export function neighbours(cur: string | undefined): [string | null, string | null] {
+  const i = SEATED.indexOf((cur ?? 'desk') as (typeof SEATED)[number]);
+  if (i < 0) return [null, 'desk'];
+  return [i > 0 ? SEATED[i - 1] : null, i < SEATED.length - 1 ? SEATED[i + 1] : null];
+}
 
 export function bindViewKeys(rig: CameraRig, isBlocked: () => boolean, onChange?: (name: string) => void) {
   window.addEventListener('keydown', (e) => {
     if (isBlocked() || e.repeat) return;
-    const cur = rig.name ?? 'desk';
-    let next: string | undefined;
+    const [l, r] = neighbours(rig.name);
     const k = e.key.toLowerCase();
-    if (k === 'a' || k === 'arrowleft') {
-      const i = RING.indexOf(cur);
-      next = i > 0 ? RING[i - 1] : i === 0 ? undefined : 'desk';
-    } else if (k === 'd' || k === 'arrowright') {
-      const i = RING.indexOf(cur);
-      next = i >= 0 && i < RING.length - 1 ? RING[i + 1] : i < 0 ? 'desk' : undefined;
-    } else if (k === 'w' || k === 'arrowup') next = UP[cur];
-    else if (k === 's' || k === 'arrowdown') next = DOWN[cur];
+    let next: string | null = null;
+    if (k === 'a' || k === 'arrowleft') next = l;
+    else if (k === 'd' || k === 'arrowright') next = r;
     if (next) {
       e.preventDefault();
       rig.go(next);

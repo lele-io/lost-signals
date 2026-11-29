@@ -75,9 +75,10 @@ export class RadioState {
     this.coarse = Math.min(this.band.max, Math.max(this.band.min, this.coarse + mhz));
   }
 
+  /** Fine tune: the knob sweeps ±150° across the whole fine range (1:1 with the drag). */
   turnFine(rad: number) {
     const r = this.band.fineRangeKhz / 2;
-    this.fineKhz = Math.min(r, Math.max(-r, this.fineKhz + (rad / (Math.PI * 2)) * 20));
+    this.fineKhz = Math.min(r, Math.max(-r, this.fineKhz + rad * (r / (Math.PI * 150 / 180))));
   }
 
   turnGain(rad: number) {

@@ -33,9 +33,10 @@ MPP = 0.0005                               # metres per pixel in the shot
 
 VARIANTS = {
     "a": dict(
-        src="radio-console.glb", decimate=0.08, tex_max=2048,
+        src="radio-console.glb", decimate=None, tex_max=2048,
+        body_faces=42000, hull_faces=12000,
         meter=(235, 472, 545, 580),                 # x0, y0, x1, y1 (window)
-        dial=(815, 655, 62), dial_ring=165,          # knob cx, cy, r ; pointer length px
+        dial=(815, 655, 62), dial_pointer=(938, 520), pointer_w=16,
         knobs={"Knob_FineTune": (225, 715, 52), "Knob_Gain": (465, 715, 55)},
         lamp=(1097, 467, 28),
         sliders={"Slider_Filter1": (1125, 1070, 1140, 645, 695, 550, 790),
@@ -43,18 +44,6 @@ VARIANTS = {
         switches=[(280, 850, 955), (375, 850, 955), (490, 850, 955), (615, 850, 955)],  # cx, y0, y1
         switch_w=50,
         key=dict(x0=915, x1=1295, y0=805, y1=928, ymax=1.985, pivot_px=(985, 880)),
-    ),
-    "b": dict(
-        src="radio-console2.glb", decimate=None, tex_max=1024,
-        meter=(232, 462, 556, 588),
-        dial=(805, 625, 62), dial_ring=150,
-        knobs={"Knob_FineTune": (240, 720, 58), "Knob_Gain": (460, 720, 58)},
-        lamp=(1058, 428, 26),
-        sliders={"Slider_Filter1": (1097, 1058, 1117, 608, 652, 500, 805),
-                 "Slider_Filter2": (1158, 1138, 1182, 608, 652, 500, 805)},
-        switches=[(237, 855, 935), (352, 855, 935), (440, 855, 935), (522, 855, 935), (645, 860, 930)],
-        switch_w=46,
-        key=dict(x0=1002, x1=1232, y0=812, y1=912, ymax=2.0, pivot_px=(1000, 868)),
     ),
 }
 
@@ -229,6 +218,57 @@ def flat(name, coll, mat, m, w, h, depth=0.0, disc=False, uv=False):
     return o
 
 
+_tex_cache = {}
+
+
+def body_pixels(ob):
+    """(numpy HxWx4 pixels, uv layer) of the body's base-colour texture."""
+    import numpy as np
+    if ob.name in _tex_cache:
+        return _tex_cache[ob.name]
+    img = None
+    for sl in ob.material_slots:
+        nt = sl.material.node_tree if sl.material else None
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None) if nt else None
+        if bsdf and bsdf.inputs["Base Color"].links:
+            n = bsdf.inputs["Base Color"].links[0].from_node
+            if n.type == "TEX_IMAGE":
+                img = n.image
+    if img is None:
+        _tex_cache[ob.name] = None
+        return None
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    _tex_cache[ob.name] = (a.reshape(h, w, 4), w, h)
+    return _tex_cache[ob.name]
+
+
+def ring_colour(ob, frame_m, pred, fallback=(0.05, 0.04, 0.035)):
+    """Average base colour of body faces whose panel-local centroid satisfies pred(l)."""
+    tex = body_pixels(ob)
+    if tex is None:
+        return fallback
+    px_, w, h = tex
+    inv = frame_m.inverted()
+    me = ob.data
+    uv = me.uv_layers.active.data
+    acc, n = [0.0, 0.0, 0.0], 0
+    for poly in me.polygons:
+        l = inv @ poly.center
+        if not pred(l):
+            continue
+        u = sum(uv[i].uv.x for i in poly.loop_indices) / poly.loop_total
+        v = sum(uv[i].uv.y for i in poly.loop_indices) / poly.loop_total
+        c = px_[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w)))]
+        acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]
+        n += 1
+    if not n:
+        return fallback
+    # caps sit in shadow inside the cut: a touch darker than the surround
+    return tuple(min(1.0, x / n * 0.8) for x in acc)
+
+
 def mat(name, rgb, emit=None):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
@@ -247,26 +287,54 @@ def rig(key, cfg, sc, ob):
     back = backing_mat()
     out = {}
 
-    def disc_part(name, cx, cy, r_px, hmin=0.004, cap=True, rr=0.92):
+    def disc_part(name, cx, cy, r_px, hmin=0.004, cap=True, rr=0.92, wedge=None):
         c = px(cx, cy)
         r = r_px * MPP
         p0, n = panel_plane(ob, c, r * 1.45)
         m = frame(p0, n)
         inv = m.inverted()
+        wd = None
+        if wedge:
+            tip = inv @ Vector((px(*wedge[0]).x, p0.y, px(*wedge[0]).z))
+            wd = (math.atan2(tip.y, tip.x), math.hypot(tip.x, tip.y), wedge[1] * MPP)
 
         def sel(co):
             l = inv @ co
-            return l.z > hmin and math.hypot(l.x, l.y) < r * rr
+            if l.z <= hmin:
+                return False
+            rad = math.hypot(l.x, l.y)
+            if rad < r * rr:
+                return True
+            if wd:
+                # thin pointer: within half-width of the centre->tip line and inside its length
+                ang, ln, hw = wd
+                along = l.x * math.cos(ang) + l.y * math.sin(ang)
+                across = -l.x * math.sin(ang) + l.y * math.cos(ang)
+                return 0 < along < ln * 1.04 and abs(across) < hw
+            return False
 
+        cap_rgb = ring_colour(ob, m, lambda l: r * 1.05 < math.hypot(l.x, l.y) < r * 1.5)
         o, k = cut(ob, name, sel, m, coll)
         if cap:
-            flat(name + "_Cap", coll, back, m, r * 1.02, 0, depth=hmin * 0.5, disc=True)
+            flat(name + "_Cap", coll, mat(f"M_Cap_{name}", cap_rgb), m, r * 1.02, 0, depth=hmin * 0.5, disc=True)
         out[name] = k
         return o, m
 
-    # big dial knob + pointer that sweeps the painted scale
+    # big dial knob (with its own modelled pointer) or knob + added pointer
     dx, dy, dr = cfg["dial"]
-    _, dm = disc_part("Dial_Frequency", dx, dy, dr)
+    if cfg.get("dial_pointer"):
+        disc_part("Dial_Frequency", dx, dy, dr, wedge=(cfg["dial_pointer"], cfg["pointer_w"] / 2))
+    else:
+        _, dm = disc_part("Dial_Frequency", dx, dy, dr)
+        add_pointer(cfg, coll, dm, dr)
+
+    for name, (cx, cy, r) in cfg["knobs"].items():
+        disc_part(name, cx, cy, r)
+    rest(key, cfg, sc, ob, coll, back, out, disc_part)
+    return out
+
+
+def add_pointer(cfg, coll, dm, dr):
     dm_p = dm.copy()
     dm_p.translation = dm @ Vector((0, 0, 0.004))
     L = cfg["dial_ring"] * MPP
@@ -282,9 +350,8 @@ def rig(key, cfg, sc, ob):
     coll.objects.link(po)
     po.matrix_world = dm_p
 
-    for name, (cx, cy, r) in cfg["knobs"].items():
-        disc_part(name, cx, cy, r)
 
+def rest(key, cfg, sc, ob, coll, back, out, disc_part):
     # lamp: keep its own material so the game can light it
     lo, _ = disc_part("Lamp_Signal", *cfg["lamp"], hmin=0.001, rr=1.05)
     lo.data.materials.clear()
@@ -327,13 +394,14 @@ def rig(key, cfg, sc, ob):
             l = inv @ co
             return abs(l.x - lc.x) < hw and abs(l.y - lc.y) < hh and l.z > 0.004
 
+        cap_rgb = ring_colour(ob, m, lambda l, lc=lc, hw=hw, hh=hh: abs(l.x - lc.x) < hw * 0.6 and hh < abs(l.y - lc.y) < hh * 3 and l.z < 0.004)
         o, k = cut(ob, name, sel, m, coll)
         # shift geometry to the slot middle
         for v in o.data.vertices:
             v.co.y -= lc.y
         travel = (sy1 - sy0) * MPP - (hy1 - hy0) * MPP - 0.008
         o["travel"] = round(max(0.03, travel), 4)
-        flat(name + "_Cap", coll, back, m @ Matrix.Translation((lc.x, lc.y, 0.002)), hw * 2.1, hh * 2.1)
+        flat(name + "_Cap", coll, mat(f"M_Cap_{name}", cap_rgb), m @ Matrix.Translation((lc.x, lc.y, 0.002)), hw * 2.1, hh * 2.1)
         out[name] = k
 
     # toggles: pivot at the base on the panel, flip about local X
@@ -349,8 +417,9 @@ def rig(key, cfg, sc, ob):
             l = inv @ co
             return abs(l.x) < hw and abs(l.y) < hh and l.z > 0.005
 
+        cap_rgb = ring_colour(ob, m, lambda l, hw=hw, hh=hh: hw * 1.1 < abs(l.x) < hw * 2.0 and abs(l.y) < hh and l.z < 0.005)
         o, k = cut(ob, name, sel, m, coll)
-        flat(name + "_Cap", coll, back, m @ Matrix.Translation((0, 0, 0.0015)), hw * 1.4, hh * 1.2)
+        flat(name + "_Cap", coll, mat(f"M_Cap_{name}", cap_rgb), m @ Matrix.Translation((0, 0, 0.0015)), hw * 1.4, hh * 1.2)
         out[name] = k
 
     # morse key lever: hinge at the back post, presses down about world Y
@@ -402,7 +471,7 @@ def export(key, sc):
     path = os.path.join(ROOT, "public", "models", f"console-{key}.glb")
     _, log = quiet(lambda: bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", use_selection=True, export_cameras=False, export_lights=False,
-        export_apply=True, export_extras=True, export_image_format="WEBP", export_image_quality=82,
+        use_active_scene=True, export_apply=True, export_extras=True, export_image_format="WEBP", export_image_quality=82,
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6, export_yup=True))
     return round(os.path.getsize(path) / 1e6, 2)
 
@@ -435,7 +504,32 @@ def preview(key, sc, out_dir):
     bpy.data.objects.remove(cam)
 
 
-def run(keys=("a", "b"), do_export=True, preview_dir=None):
+def decimate_to(o, faces):
+    n = len(o.data.polygons)
+    if n <= faces:
+        return
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    m = o.modifiers.new("dec", "DECIMATE")
+    m.ratio = faces / n
+    bpy.ops.object.modifier_apply(modifier="dec")
+
+
+def make_hull(ob, sc, faces):
+    """Uncut, low-poly copy of the body used only for the ink outline (no holes = no glitches)."""
+    h = ob.copy()
+    h.data = ob.data.copy()
+    h.name = "Console_Hull"
+    h.data.name = "Console_Hull"
+    sc.collection.objects.link(h)
+    decimate_to(h, faces)
+    h.data.materials.clear()
+    h.data.materials.append(mat("M_Hull", (0, 0, 0)))
+    return h
+
+
+def run(keys=("a",), do_export=True, preview_dir=None):
     res = {}
     # object names are global in Blender: clear every variant scene first
     for k in VARIANTS:
@@ -446,7 +540,13 @@ def run(keys=("a", "b"), do_export=True, preview_dir=None):
     for key in keys:
         cfg = VARIANTS[key]
         sc, ob = import_variant(key, cfg)
+        make_hull(ob, sc, cfg["hull_faces"])
         parts = rig(key, cfg, sc, ob)
+        decimate_to(ob, cfg["body_faces"])
+        for o in sc.objects:
+            if o.type == "MESH" and o.name.split("_")[0] in ("Dial", "Knob", "Slider", "Switch", "MorseKey", "Lamp") \
+                    and not o.name.endswith("_Cap"):
+                decimate_to(o, 900)
         res[key] = {"parts": parts, "body_faces": len(ob.data.polygons)}
         if preview_dir:
             preview(key, sc, preview_dir)

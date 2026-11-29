@@ -6,6 +6,7 @@ import { atmosphere } from './atmosphere';
 import { CorkboardCanvas } from './corkboard';
 import { createFairyLights } from './fairyLights';
 import corkData from '../data/corkboard.json';
+import starData from '../data/stars.json';
 
 /** Soft 4-band painterly ramp: shadow plum, mid, lit, highlight. */
 function makeRamp(): THREE.DataTexture {
@@ -30,8 +31,12 @@ const TINTS: Record<string, { color?: string; mult?: number; emissive?: number }
   M_Cork: { color: '#8a5a36' },
   // AI-generated props carry painted base colour; tints only nudge them into the palette
   M_ConsoleA: { color: '#e6c8b0' },
-  M_ConsoleB: { color: '#f2dcc8' },
   M_ScopeUnit: { color: '#d8cdb8' },
+  M_ScanTV: { color: '#e8d2bc' },
+  M_DeskLamp: { color: '#f0dcc4' },
+  M_Headphones: { color: '#3a3438' },
+  M_Dish: { color: '#c8c4d8' },
+  M_Telescope: { color: '#e8d8c0' },
   M_KettleMug: { color: '#e8dccb' },
   M_Notebook: { color: '#f0e2cc' },
   M_Backing: { color: '#0a0808' },
@@ -40,7 +45,7 @@ const TINTS: Record<string, { color?: string; mult?: number; emissive?: number }
 /** Props that get an inverted-hull ink outline. */
 const OUTLINED = ['Desk', 'Chair', 'Stove', 'Bookshelf', 'Bed', 'DeskLamp', 'BookStack', 'Corkboard', 'Ladder'];
 /** AI-generated props: dense, faceted meshes get a thinner hull on smoothed normals. */
-export const OUTLINED_FINE = ['Scope_Unit_1', 'Scope_Unit_2', 'KettleMug', 'Console_Body'];
+export const OUTLINED_FINE = ['Scope_Unit', 'Scan_Monitor', 'KettleMug', 'DeskLamp', 'Dish', 'Telescope'];
 
 /**
  * Outline hull geometry: vertices welded by position and normals re-averaged, so the
@@ -83,10 +88,11 @@ export class Station {
   objects = new Map<string, THREE.Object3D>();
   readonly corkboard = new CorkboardCanvas();
   private fairy = createFairyLights();
+  private lanternLights: THREE.PointLight[] = [];
 
   constructor() {
     this.root.name = 'Station';
-    this.lamp = new THREE.SpotLight('#FFB066', 1.8, 7, 1.0, 0.8, 1.0);
+    this.lamp = new THREE.SpotLight('#FFB066', 1.35, 7, 0.95, 0.85, 1.0);
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.set(1024, 1024);
     this.lamp.shadow.bias = -0.0012;
@@ -95,7 +101,7 @@ export class Station {
     this.fill = new THREE.PointLight('#ffb878', 2.6, 10, 1.0);
     this.stoveLight = new THREE.PointLight('#ff7a2e', 2.2, 4.5, 1.8);
     this.lampGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.035, 16, 12),
+      new THREE.SphereGeometry(0.018, 16, 12),
       new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(6), toneMapped: false }),
     );
     this.outlineMat = new THREE.ShaderMaterial({
@@ -199,16 +205,46 @@ export class Station {
       m.needsUpdate = true;
     }
     const bulb = this.anchors.get('Light_DeskLamp');
-    const consoleAt = this.anchors.get('Anchor_Console');
+    const aimAt = this.anchors.get('Anchor_LampTarget') ?? this.anchors.get('Anchor_Console');
     if (bulb) {
       this.lamp.position.copy(bulb);
-      this.lamp.target.position.copy(consoleAt ?? bulb.clone().add(new THREE.Vector3(0.4, -0.4, 0)));
-      this.lamp.target.position.y = bulb.y - 0.45;
+      this.lamp.target.position.copy(aimAt ?? bulb.clone().add(new THREE.Vector3(0.4, -0.4, 0)));
       this.lampGlow.position.copy(bulb);
       this.fill.position.copy(bulb).add(new THREE.Vector3(0.3, 0.9, 0.6));
       this.root.add(this.lamp, this.lamp.target, this.lampGlow, this.fill);
     }
     this.root.add(this.fairy.group);
+    // soft warm fill from the ceiling so the room is walkable away from the desk
+    const ceiling = new THREE.PointLight('#ffb27a', 1.1, 7, 1.4);
+    ceiling.position.set(0, 2.9, 0.3);
+    this.root.add(ceiling);
+    // lanterns: small flickering warm lights + glowing glass
+    for (const name of ['Lantern_L', 'Lantern_R']) {
+      const o = scene.getObjectByName(name);
+      if (!o) continue;
+      const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+      const l = new THREE.PointLight('#ffa24a', 0.9, 1.8, 1.8);
+      l.position.copy(c).sub(this.root.position);
+      this.root.add(l);
+      this.lanternLights.push(l);
+      o.traverse((m) => {
+        const mat = (m as THREE.Mesh).material as THREE.MeshToonMaterial | undefined;
+        if (mat?.isMeshToonMaterial && /glass/i.test(mat.name)) {
+          mat.emissive.set('#ffb060');
+          mat.emissiveIntensity = 1.6;
+        }
+      });
+    }
+    // the star chart sheet on the desk
+    const chart = scene.getObjectByName('Desk_StarChart') as THREE.Mesh | undefined;
+    if (chart) {
+      const m = chart.material as THREE.MeshToonMaterial;
+      m.map = starChartTexture();
+      m.color.set('#ffffff');
+      m.needsUpdate = true;
+      chart.receiveShadow = true;
+      chart.castShadow = false;
+    }
     const stove = this.anchors.get('Light_Stove');
     if (stove) {
       this.stoveLight.position.copy(stove);
@@ -228,6 +264,14 @@ export class Station {
     });
     for (const mesh of meshes) {
       const src = mesh.material as THREE.MeshStandardMaterial;
+      if (mesh.name === 'Console_Hull') {
+        // outline-only copy of the uncut console body (no holes, so the ink never glitches)
+        mesh.geometry = hullGeometry(mesh.geometry);
+        mesh.material = this.outlineFineMat;
+        mesh.raycast = () => {};
+        mesh.castShadow = false;
+        continue;
+      }
       if (src.name === 'M_Glass') {
         mesh.material = this.glassMat;
         mesh.renderOrder = 5;
@@ -247,7 +291,7 @@ export class Station {
   }
 
   private toonFrom(src: THREE.MeshStandardMaterial): THREE.MeshToonMaterial {
-    const tint = TINTS[src.name] ?? {};
+    const tint = TINTS[src.name.replace(/\.\d+$/, '')] ?? {};
     const color = new THREE.Color(tint.color ?? src.color ?? '#ffffff');
     if (!tint.color && src.color) color.copy(src.color);
     if (tint.mult) color.multiplyScalar(tint.mult);
@@ -270,9 +314,53 @@ export class Station {
 
   update(t: number) {
     // warm filament breathing + stove flicker
-    this.lamp.intensity = 1.8 + Math.sin(t * 2.3) * 0.02;
+    this.lamp.intensity = 1.35 + Math.sin(t * 2.3) * 0.015;
     const f = 0.75 + 0.15 * Math.sin(t * 7.3) + 0.1 * Math.sin(t * 13.7 + 1.3) + 0.06 * Math.sin(t * 23.1);
     this.stoveLight.intensity = 2.2 * f;
     this.fairy.update(t);
+    this.lanternLights.forEach((l, i) => {
+      l.intensity = 0.9 * (0.85 + 0.1 * Math.sin(t * (5.1 + i)) + 0.05 * Math.sin(t * (17.3 + i * 3)));
+    });
   }
+}
+
+/** Hand-inked star chart on navy paper (the sheet on the desk). */
+function starChartTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 556;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#1c2148';
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = 'rgba(232,214,170,0.28)';
+  g.lineWidth = 1.5;
+  const cx = c.width / 2, cy = c.height / 2, R = 250;
+  for (let r = 60; r <= R; r += 60) {
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  }
+  for (let a = 0; a < 24; a++) {
+    const ang = (a / 24) * Math.PI * 2;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R); g.stroke();
+  }
+  // polar projection of the real bright stars (north up)
+  const stars = (starData as { stars: { ra: number; dec: number; mag: number }[] }).stars;
+  for (const s of stars) {
+    if (s.dec < -10) continue;
+    const r = ((90 - s.dec) / 100) * R;
+    const a = (s.ra / 360) * Math.PI * 2;
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    const size = Math.max(1.2, 4.2 - s.mag);
+    g.fillStyle = '#f4e6c0';
+    g.beginPath(); g.arc(x, y, size, 0, Math.PI * 2); g.fill();
+  }
+  g.strokeStyle = 'rgba(244,230,192,0.85)';
+  g.lineWidth = 3;
+  g.strokeRect(10, 10, c.width - 20, c.height - 20);
+  g.fillStyle = '#e8d6aa';
+  g.font = 'italic 34px "Cormorant Garamond", serif';
+  g.fillText('Caelum Boreale', 28, 54);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false;
+  return t;
 }
