@@ -1,9 +1,41 @@
 import * as THREE from 'three';
-/** Screen-space highlight sets (postprocessing OutlineEffect selections), owned by the renderer. */
-export interface OutlineSets {
-  idle: { clear(): void; add(o: THREE.Object3D): void };
-  hover: { clear(): void; add(o: THREE.Object3D): void };
-  spot: { clear(): void; add(o: THREE.Object3D): void };
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/**
+ * Welded copy whose normals are blended toward "out from the control's centre", so
+ * the pushed-out glow shell is a smooth, rounded halo. With the plain surface
+ * normals, the ragged AI-generated parts pushed out into sharp shards.
+ */
+const shellCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function shellGeometry(g: THREE.BufferGeometry) {
+  let s = shellCache.get(g);
+  if (!s) {
+    const pos = new THREE.BufferGeometry();
+    pos.setAttribute('position', g.getAttribute('position'));
+    if (g.index) pos.setIndex(g.index);
+    s = mergeVertices(pos, 1e-4);
+    s.computeVertexNormals();
+    s.computeBoundingBox();
+    const box = s.boundingBox!;
+    const center = box.getCenter(new THREE.Vector3());
+    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(1e-5, 1e-5, 1e-5));
+    // flat things (a sheet of paper) keep their own normals; chunky controls get the rounded halo
+    const flatness = Math.min(half.x, half.y, half.z) / Math.max(half.x, half.y, half.z);
+    const weight = 0.8 * THREE.MathUtils.clamp(flatness * 4, 0, 1);
+    const p = s.getAttribute('position');
+    const n = s.getAttribute('normal');
+    const v = new THREE.Vector3();
+    const r = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      // direction out of the control's bounding ellipsoid at this vertex
+      r.fromBufferAttribute(p, i).sub(center).divide(half).divide(half).normalize();
+      v.fromBufferAttribute(n, i).lerp(r, weight).normalize();
+      n.setXYZ(i, v.x, v.y, v.z);
+    }
+    n.needsUpdate = true;
+    shellCache.set(g, s);
+  }
+  return s;
 }
 
 export interface Interactable {
@@ -18,8 +50,8 @@ export interface Interactable {
 }
 
 /**
- * Hover + drag interaction for 3D controls. Controls carry a faint screen-space
- * outline glow; the hovered one glows brighter and the guide's target glows gold; knobs turn with vertical (or circular) drags or
+ * Hover + drag interaction for 3D controls. Hovered objects get a soft fresnel
+ * rim glow and a cursor change; knobs turn with vertical (or circular) drags or
  * the mouse wheel, sliders follow vertical drags, switches toggle on click.
  */
 export class Interaction {
@@ -31,18 +63,60 @@ export class Interaction {
   private hovered: Interactable | null = null;
   private active: Interactable | null = null;
   private last = { x: 0, y: 0 };
-  /** each control's meshes, for the outline glow */
   private rims = new Map<Interactable, THREE.Mesh[]>();
-  private outlines?: OutlineSets;
-  private glowDirty = true;
-  private glowEnabled = false;
-  /** guide highlight target: glows gold, so "flip PWR" points at one switch */
+  private rimMat: THREE.ShaderMaterial;
+  private idleRimMat: THREE.ShaderMaterial;
+  /** guide highlight: wider, gold and strongly pulsing, so "flip PWR" points at one switch */
+  private spotMat: THREE.ShaderMaterial;
+  private rimsVisible = false;
   private spot: Interactable | null = null;
   private hintEl: HTMLDivElement;
   private static readonly proxyMat = new THREE.MeshBasicMaterial({ visible: false });
   onDragChange?: (dragging: boolean) => void;
 
   constructor(private camera: THREE.Camera, private dom: HTMLElement, uiRoot: HTMLElement) {
+    this.rimMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color('#5DCAA5').multiplyScalar(1.8) },
+        uTime: { value: 0 },
+        uOpacity: { value: 1.0 },
+        uWidth: { value: 0.012 },
+      },
+      vertexShader: /* glsl */ `
+        uniform float uWidth;
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          // halo shell: pushed out in view space by a share of the depth, so it keeps
+          // the same on-screen width on a tiny switch and on the kettle
+          mv.xyz += vN * uWidth * max(-mv.z, 0.05);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor; uniform float uTime; uniform float uOpacity;
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 1.3);
+          float pulse = 0.8 + 0.2 * sin(uTime * 4.0);
+          gl_FragColor = vec4(uColor * f * pulse, f * uOpacity);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.idleRimMat = this.rimMat.clone();
+    this.idleRimMat.uniforms.uColor.value.set('#b1e3c8');
+    this.idleRimMat.uniforms.uOpacity.value = 0.3;
+    this.idleRimMat.uniforms.uWidth.value = 0.005;
+    this.spotMat = this.rimMat.clone();
+    this.spotMat.uniforms.uColor.value = new THREE.Color('#ffb52e').multiplyScalar(3.2);
+    this.spotMat.uniforms.uWidth.value = 0.012;
+    this.spotMat.fragmentShader = this.spotMat.fragmentShader.replace(
+      'float pulse = 0.8 + 0.2 * sin(uTime * 4.0);',
+      'float pulse = 0.45 + 0.55 * (0.5 + 0.5 * sin(uTime * 5.0));',
+    ).replace('float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 1.3);', 'float f = max(pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 0.8), 0.38);');
     this.hintEl = document.createElement('div');
     this.hintEl.className = 'ls-hint';
     uiRoot.appendChild(this.hintEl);
@@ -72,28 +146,10 @@ export class Interaction {
   spotlight(object: THREE.Object3D | null | undefined) {
     const it = object ? [...this.rims.keys()].find((i) => i.object === object) ?? null : null;
     if (it === this.spot) return;
+    const prev = this.spot;
     this.spot = it;
-    this.glowDirty = true;
-  }
-
-  /** Hand over the renderer's outline selections. */
-  setOutlines(sets: OutlineSets) {
-    this.outlines = sets;
-    this.glowDirty = true;
-  }
-
-  private syncGlow() {
-    const o = this.outlines;
-    if (!o || !this.glowDirty) return;
-    this.glowDirty = false;
-    o.idle.clear();
-    o.hover.clear();
-    o.spot.clear();
-    if (!this.glowEnabled) return;
-    for (const [item, meshes] of this.rims) {
-      const set = item === this.spot ? o.spot : item === this.hovered ? o.hover : o.idle;
-      for (const m of meshes) set.add(m);
-    }
+    if (prev) for (const rim of this.rims.get(prev) ?? []) rim.material = prev === this.hovered ? this.rimMat : this.idleRimMat;
+    if (it) for (const rim of this.rims.get(it) ?? []) rim.material = this.spotMat;
   }
 
   /** True when the pointer is over a control that uses the scroll wheel. */
@@ -116,8 +172,8 @@ export class Interaction {
     this.showHint(null);
     this.byMesh.clear();
     this.targets = [];
+    for (const rims of this.rims.values()) for (const rim of rims) rim.removeFromParent();
     this.rims.clear();
-    this.glowDirty = true;
     for (const proxy of this.proxies) proxy.removeFromParent();
     this.proxies = [];
     this.spot = null;
@@ -156,9 +212,17 @@ export class Interaction {
         hosts.push(o as THREE.Mesh);
       }
     });
+    const rims = hosts.map((host) => {
+      const rim = new THREE.Mesh(shellGeometry(host.geometry), this.idleRimMat);
+      rim.userData.interactionRim = true;
+      rim.raycast = () => {};
+      rim.renderOrder = 10;
+      rim.visible = this.rimsVisible;
+      host.add(rim);
+      return rim;
+    });
     if (item.kind !== 'button' || hosts.length === 1) for (const host of hosts) this.addProxy(host, item);
-    this.rims.set(item, hosts);
-    this.glowDirty = true;
+    this.rims.set(item, rims);
   }
 
   private pick(): Interactable | null {
@@ -225,8 +289,11 @@ export class Interaction {
 
   private setRim(it: Interactable | null) {
     if (this.hovered === it) return;
+    if (this.hovered && this.hovered !== this.spot) {
+      for (const rim of this.rims.get(this.hovered) ?? []) rim.material = this.idleRimMat;
+    }
     this.hovered = it;
-    this.glowDirty = true;
+    if (it && it !== this.spot) for (const rim of this.rims.get(it) ?? []) rim.material = this.rimMat;
   }
 
   private showHint(it: Interactable | null) {
@@ -238,12 +305,15 @@ export class Interaction {
     this.hintEl.classList.add('is-on');
   }
 
-  update(_t: number) {
-    if (this.glowEnabled !== this.enabled) {
-      this.glowEnabled = this.enabled;
-      this.glowDirty = true;
+  update(t: number) {
+    this.rimMat.uniforms.uTime.value = t;
+    this.spotMat.uniforms.uTime.value = t;
+    if (this.rimsVisible !== this.enabled) {
+      this.rimsVisible = this.enabled;
+      for (const rims of this.rims.values()) for (const rim of rims) rim.visible = this.enabled;
     }
-    this.syncGlow();
+    // the guide glow is drawn on top so the console body never hides it
+    for (const rim of (this.spot && this.rims.get(this.spot)) || []) rim.renderOrder = 12;
     if (!this.enabled) {
       this.setRim(null);
       this.showHint(null);
@@ -253,7 +323,6 @@ export class Interaction {
     if (this.active) return;
     const it = this.pick();
     this.setRim(it);
-    this.syncGlow();
     this.showHint(it);
     document.body.style.cursor = it ? (it.onDrag ? 'grab' : 'pointer') : '';
   }

@@ -84,12 +84,10 @@ the 45–60 minute daily playtime target still need a playtest on the target set
   (full volume from the chair, faint on the roof). There's a Wind slider in Settings (0.5 = standard;
   the roof wind is softer than before).
 - **Tuning:** the dial is back to its original feel: direct 4 MHz per turn, no speed curve, no auto-pull,
-  normal grab area. Signals are 20× wider on the receiver instead (`radio.json` `band.signalWidth`). The first
-  carrier is 80 kHz wide and locks within about ±30 kHz (±3° of dial).
-- **Glow:** soft screen-space halo (`src/core/glow.ts`). Controls are drawn as flat colour into a half-res
-  mask, Kawase-blurred and added before bloom, with the control's own face kept mostly clear. Faint on
-  every control, teal on hover, pulsing gold for the guide. Replaces the normal-pushed shells, which went
-  shard-like on the AI meshes.
+  normal grab area. Signals are 60× wider on the receiver instead (`radio.json` `band.signalWidth`).
+- **Glow:** the original pushed-shell halo (teal hover, faint idle, gold fill for the guide). Its normals are
+  blended toward the control's bounding-ellipsoid direction (flat sheets excluded), so it stays round
+  instead of breaking into shards on the AI meshes (`shellGeometry` in Interaction.ts).
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
   Drag and press controls (knobs, sliders, Morse key) still act on press.
 - **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols

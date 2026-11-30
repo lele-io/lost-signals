@@ -11,7 +11,6 @@ import {
   VignetteEffect,
 } from 'postprocessing';
 import { qualityProfile, settings, type Settings } from '../settings/settings';
-import { GlowEffect } from './glow';
 
 /**
  * Owns the WebGL renderer and the post-processing chain:
@@ -26,8 +25,6 @@ export class Renderer {
   private bloomPass: EffectPass;
   private finishPass: EffectPass;
   private camera: THREE.Camera;
-  /** interactable glow: faint on every control, bright on the hovered one, gold on the guide's target */
-  readonly glow: GlowEffect;
 
   constructor(canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THREE.Camera) {
     this.camera = camera;
@@ -53,10 +50,6 @@ export class Renderer {
       multisampling: q.msaa,
     });
     this.composer.addPass(new RenderPass(scene, camera));
-
-    // Soft halo around interactive controls (see glow.ts); before bloom so bright halos bloom too
-    this.glow = new GlowEffect(scene, camera);
-    this.composer.addPass(new EffectPass(camera, this.glow));
 
     this.bloom = new BloomEffect({
       mipmapBlur: true,
