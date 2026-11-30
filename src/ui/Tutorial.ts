@@ -1,5 +1,6 @@
 import type { RadioState } from '../radio/RadioState';
 import type { Session } from '../game/Session';
+import radioCfg from '../data/radio.json';
 
 /** What the tutorial can see of the game each frame. */
 export interface TutorialView {
@@ -20,6 +21,34 @@ interface Step {
   target?: string;
   /** the step completes on its own once this is true; without it, a Next button shows */
   done?: (v: TutorialView) => boolean;
+  /** the control to light right now, when it depends on what the player is doing */
+  liveTarget?: (v: TutorialView) => string;
+  /** live readout under the text (HTML), refreshed every frame */
+  status?: (v: TutorialView) => string;
+}
+
+const LOCK = radioCfg.lock;
+
+/** 0..1 as a little bar of 10 cells, with a mark where `need` is */
+function meter(value: number, need?: number) {
+  const n = Math.round(Math.max(0, Math.min(1, value)) * 10);
+  const m = need === undefined ? -1 : Math.round(need * 10);
+  let s = '';
+  for (let i = 0; i < 10; i++) s += `<i class="${i < n ? 'on' : ''}${i === m ? ' need' : ''}"></i>`;
+  return `<span class="ls-tutor__meter">${s}</span>`;
+}
+
+/** How close the dial is to the nearest signal, 0..1, readable from far away. */
+function closeness(v: TutorialView) {
+  const s = v.radio.nearest;
+  if (!s) return 0;
+  // log scale, so the bar starts moving from hundreds of kHz away
+  return Math.max(0, Math.min(1, 1 - Math.log10(1 + v.radio.offsetKhz / s.bandwidthKhz) / 2.6));
+}
+
+function found(v: TutorialView) {
+  const s = v.radio.nearest;
+  return v.radio.switches.power && !!s && v.radio.offsetKhz < s.bandwidthKhz * 1.3;
 }
 
 const STEPS: Step[] = [
@@ -46,20 +75,46 @@ const STEPS: Step[] = [
   },
   {
     title: 'Find a signal',
-    text: 'Click and drag in a circle around the <b class="gold">big gold-glowing dial</b> to tune. Watch the <b>right-hand screen</b>: a bright bump marks a signal. Turn toward it until you hear beeps and the meter needle climbs.',
+    text: 'Click and drag in a circle around the <b class="gold">big gold-glowing dial</b> to tune (clockwise goes up). The <b>right-hand screen</b> shows the whole band: each bright spike is a signal, and the thin line is where your dial is. Move the line onto a spike.',
     target: 'Dial_Frequency',
-    done: (v) => v.radio.strength > 0.4 || !!v.radio.locked,
+    done: (v) => found(v) || !!v.radio.locked,
+    status: (v) => {
+      const s = v.radio.nearest;
+      const dir = s ? (s.freq > v.radio.freq ? 'turn clockwise ↻' : 'turn counter-clockwise ↺') : '';
+      return `Dial <b>${v.radio.freq.toFixed(3)} MHz</b> · nearest signal ≈ ${s ? s.freq.toFixed(2) : '—'} MHz<br>
+        Getting close ${meter(closeness(v))} <span class="ls-tutor__tip">${dir}</span>`;
+    },
   },
   {
     title: 'Lock on',
-    text: 'Tidy it up. Turn the small <b class="gold">Fine tune</b> knob (glowing gold), and the <b>Gain</b> knob beside it if the sound is too soft or harsh, until the small red lamp glows steadily. A steady lamp means the signal is locked.',
+    text: 'Tidy it up. Turn the small <b class="gold">Fine tune</b> knob (glowing gold), and the <b class="gold">Gain</b> knob beside it if the sound is too soft or harsh, until the small red lamp glows steadily. A steady lamp means the signal is locked.',
     target: 'Knob_FineTune',
+    liveTarget: (v) => (!found(v) ? 'Dial_Frequency' : v.radio.strength < LOCK.strength ? 'Knob_Gain' : 'Knob_FineTune'),
     done: (v) => !!v.radio.locked,
+    status: (v) => {
+      const r = v.radio;
+      const tip = !found(v)
+        ? 'You drifted off the signal: nudge the big dial back.'
+        : r.strength < LOCK.strength
+          ? 'Too weak: turn <b>Gain</b> (the knob right of Fine tune) up a little.'
+          : r.clarity < LOCK.clarity
+            ? 'Too noisy: turn <b>Fine tune</b> slowly until the beeps sound clean. Too much Gain adds hiss.'
+            : 'Hold still… locking on.';
+      return `Strength ${meter(r.strength, LOCK.strength)}<br>Clean&nbsp;&nbsp;&nbsp; ${meter(r.clarity, LOCK.clarity)}<br>
+        Lock&nbsp;&nbsp;&nbsp;&nbsp; ${meter(r.lockProgress)}<br><span class="ls-tutor__tip">${tip}</span>`;
+    },
   },
   {
     title: 'Hear the whole message',
     text: 'Leave the dial where it is and let the message play once from start to finish. A note appears when the full message has been received.',
     done: (v) => v.heard,
+    status: (v) => {
+      const r = v.radio;
+      const got = r.locked && v.session ? v.session.reception(r.locked.id) : 0;
+      return r.locked
+        ? `Received ${meter(got)} ${Math.round(got * 100)}%`
+        : '<span class="ls-tutor__tip">The lock slipped (the lamp went out). Nudge Fine tune back until the lamp is steady.</span>';
+    },
   },
   {
     title: 'Open the decoder',
@@ -86,6 +141,8 @@ export class Tutorial {
   private index = -1;
   private looked = false;
   private heard = false;
+  private lastStatus = '';
+  private lastTarget: string | null = null;
   onTarget?: (partName: string | null) => void;
   onFinish?: (startNewGame: boolean) => void;
 
@@ -114,7 +171,7 @@ export class Tutorial {
 
   /** Re-light the current step's control (after the console model is swapped). */
   refreshTarget() {
-    if (this.index >= 0) this.onTarget?.(STEPS[this.index].target ?? null);
+    if (this.index >= 0) this.onTarget?.(this.lastTarget);
   }
 
   /** The player dragged the view. */
@@ -131,6 +188,7 @@ export class Tutorial {
       <div class="ls-tutor__count">Tutorial · ${i + 1} / ${STEPS.length}</div>
       <h2 class="ls-tutor__title">${step.title}</h2>
       <p class="ls-tutor__text">${step.text}</p>
+      <div class="ls-tutor__status"${step.status ? '' : ' hidden'}></div>
       <div class="ls-tutor__btns">
         ${last
           ? '<button type="button" data-act="new" class="is-main">Start a new game</button><button type="button" data-act="title">Back to title</button>'
@@ -146,7 +204,8 @@ export class Tutorial {
         else this.finish(false);
       }),
     );
-    this.onTarget?.(step.target ?? null);
+    this.lastTarget = step.target ?? null;
+    this.onTarget?.(this.lastTarget);
   }
 
   private finish(startNewGame: boolean) {
@@ -158,6 +217,21 @@ export class Tutorial {
     if (this.index < 0) return;
     const step = STEPS[this.index];
     this.root.classList.toggle('is-dim', !view.atDesk);
+    if (step.status) {
+      const el = this.root.querySelector('.ls-tutor__status');
+      const html = step.status({ ...view, looked: this.looked, heard: this.heard });
+      if (el && html !== this.lastStatus) {
+        el.innerHTML = html;
+        this.lastStatus = html;
+      }
+    }
+    if (step.liveTarget) {
+      const want = step.liveTarget({ ...view, looked: this.looked, heard: this.heard });
+      if (want !== this.lastTarget) {
+        this.lastTarget = want;
+        this.onTarget?.(want);
+      }
+    }
     const locked = view.radio.locked;
     if (locked && view.session && view.session.reception(locked.id) >= 1) this.heard = true;
     // only the current step's own check moves the tutorial on

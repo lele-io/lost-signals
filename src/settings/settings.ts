@@ -8,7 +8,7 @@ export interface Settings {
   quality: Quality;
   bloom: boolean;
   filmGrain: boolean;
-  volume: { master: number; music: number; static: number };
+  volume: { master: number; music: number; static: number; wind: number };
   textSize: 'small' | 'normal' | 'large';
   /** which radio console model sits on the desk */
   console: 'a' | 'b';
@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'medium',
   bloom: true,
   filmGrain: true,
-  volume: { master: 0.6, music: 0.6, static: 0.5 },
+  volume: { master: 0.6, music: 0.6, static: 0.5, wind: 0.5 },
   textSize: 'normal',
   console: 'a',
   systems: { urgentSignals: true, timedSignals: true, skyEvents: true, weather: true },

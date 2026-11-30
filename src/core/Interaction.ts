@@ -90,7 +90,7 @@ export class Interaction {
     this.idleRimMat.uniforms.uWidth.value = 0.005;
     this.spotMat = this.rimMat.clone();
     this.spotMat.uniforms.uColor.value = new THREE.Color('#ffb52e').multiplyScalar(3.2);
-    this.spotMat.uniforms.uWidth.value = 0.024;
+    this.spotMat.uniforms.uWidth.value = 0.012;
     this.spotMat.fragmentShader = this.spotMat.fragmentShader.replace(
       'float pulse = 0.8 + 0.2 * sin(uTime * 4.0);',
       'float pulse = 0.45 + 0.55 * (0.5 + 0.5 * sin(uTime * 5.0));',
@@ -165,7 +165,7 @@ export class Interaction {
    */
   private addProxy(host: THREE.Mesh, item: Interactable) {
     const g = host.geometry;
-    g.computeBoundingBox();
+    if (!g.boundingBox) g.computeBoundingBox();
     const box = g.boundingBox!;
     const size = box.getSize(new THREE.Vector3());
     const world = new THREE.Vector3();
@@ -206,9 +206,8 @@ export class Interaction {
   private pick(): Interactable | null {
     this.ray.setFromCamera(this.pointer, this.camera);
     const hits = this.ray.intersectObjects(this.targets.filter((t) => t.visible && this.visibleChain(t)), false);
-    // a direct hit on a control's own mesh wins over a neighbour's enlarged box
-    const direct = hits.find((h) => !h.object.userData.interactionRim);
-    const hit = direct && (!hits[0] || direct.distance - hits[0].distance < 0.03) ? direct : hits[0];
+    // a hit on a control's own mesh always wins; the enlarged boxes only catch near-misses
+    const hit = hits.find((h) => !h.object.userData.interactionRim) ?? hits[0];
     return hit ? this.byMesh.get(hit.object) ?? null : null;
   }
 

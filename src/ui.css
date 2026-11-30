@@ -379,3 +379,12 @@ kbd {
 @keyframes ls-tutor-pulse { 50% { opacity: 0.45; } }
 body.is-looking, body.is-looking canvas { cursor: grabbing !important; }
 .ls-tutor__text b.gold { color: #ffc04a; }
+
+.ls-tutor__status { margin: -4px 0 12px; padding: 8px 10px; border-radius: 6px; background: rgb(255 255 255 / 0.04); font-size: 0.78rem; line-height: 1.7; }
+.ls-tutor__status[hidden] { display: none; }
+.ls-tutor__status b { color: #9fe3c6; }
+.ls-tutor__meter { display: inline-flex; gap: 2px; vertical-align: middle; margin-left: 4px; }
+.ls-tutor__meter i { width: 9px; height: 10px; border-radius: 2px; background: rgb(255 255 255 / 0.12); }
+.ls-tutor__meter i.on { background: #5DCAA5; }
+.ls-tutor__meter i.need { outline: 1px solid #ffc04a; outline-offset: 1px; }
+.ls-tutor__tip { color: #ffc04a; }

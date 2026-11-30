@@ -33,14 +33,14 @@ export class CameraRig {
 
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
-  /** Turn the view by a pointer drag in screen pixels (right = look right, down = look down). */
+  /** Turn the view by a pointer drag in screen pixels: the scene follows the hand (drag right = look left). */
   dragLook(dx: number, dy: number) {
     const v = this.current;
     if (!v || !this.enabled) return;
     // one screen width of drag turns about 1.2 rad, whatever the viewpoint's range
     const k = 1.2 / window.innerWidth;
-    this.lookTarget.x = THREE.MathUtils.clamp(this.lookTarget.x + (dx * k) / (v.yawRange ?? 0.14), -1, 1);
-    this.lookTarget.y = THREE.MathUtils.clamp(this.lookTarget.y + (dy * k) / (v.pitchRange ?? 0.09), -1, 1);
+    this.lookTarget.x = THREE.MathUtils.clamp(this.lookTarget.x - (dx * k) / (v.yawRange ?? 0.14), -1, 1);
+    this.lookTarget.y = THREE.MathUtils.clamp(this.lookTarget.y - (dy * k) / (v.pitchRange ?? 0.09), -1, 1);
   }
 
   /** Recentre the free-look. */

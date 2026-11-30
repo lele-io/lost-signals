@@ -77,8 +77,14 @@ the 45–60 minute daily playtime target still need a playtest on the target set
   each action step only advances when it's done, with no skip. The control a step
   names pulses gold (`Interaction.spotlight`). A new real log also gets the gold
   glow on PWR → BFO → dial until its first decode.
+- **Tutorial meters:** the find, lock and hear steps show live tuning closeness, strength and clarity
+  against the lock thresholds, plus percent received. Each comes with a tip, and the gold glow
+  follows the tip (dial → Gain → Fine tune). "Find a signal" completes within ~1.3 bandwidths of a carrier.
+- **Audio:** the radio static mix is about 45% quieter. The radio fades with distance from the console
+  (full volume from the chair, faint on the roof). There's a Wind slider in Settings (0.5 = standard;
+  the roof wind is softer than before).
 - **Radio power starts off** (`radio.json`). Existing saves keep their stored switch.
-- **Drag to look** (seated): left-drag on empty space or right-drag anywhere.
+- **Drag to look** (seated): left-drag on empty space or right-drag anywhere (grab-style: drag right to look left).
   The view holds where it's left and recentres on a new viewpoint. Mouse movement
   alone no longer turns the view, and knob drags never reset it.
 - **Controls:** invisible hit boxes 30% plus about 6 mm larger. The glow is a

@@ -73,6 +73,7 @@ export class SettingsMenu {
           ${slider('volume.master', 'Master', s.volume.master)}
           ${slider('volume.music', 'Music', s.volume.music)}
           ${slider('volume.static', 'Static', s.volume.static)}
+          ${slider('volume.wind', 'Wind', s.volume.wind)}
         </section>
 
         <section class="ls-pause__group">

@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three';
 import { audio } from './AudioEngine';
+import { settings } from '../settings/settings';
 
 const NIGHT_PHRASES = [[48, 55, 62, 64], [45, 52, 59, 62], [43, 50, 57, 59], [47, 54, 57, 62]];
 
@@ -46,7 +47,9 @@ export class StationAudio {
     const t = context.currentTime;
     if (t - this.lastMix < 0.065) return;
     this.lastMix = t;
-    this.wind.gain.setTargetAtTime(active ? (outdoor ? 0.21 : 0.055) + weather * 0.5 : 0, t, 0.4);
+    // Settings → Wind scales it (0.5 = the standard mix, 0 = silent); the roof is breezy, not a gale
+    const windVolume = settings.get().volume.wind * 2;
+    this.wind.gain.setTargetAtTime(active ? ((outdoor ? 0.15 : 0.05) + weather * (outdoor ? 0.35 : 0.2)) * windVolume : 0, t, 0.4);
     this.windFilter.frequency.setTargetAtTime((outdoor ? 720 : 280) + 150 * Math.sin(t * 0.61), t, 0.7);
     this.heater.gain.setTargetAtTime(active && !outdoor ? 0.028 : 0, t, 0.45);
     const listener = context.listener;

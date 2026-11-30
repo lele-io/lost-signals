@@ -105,6 +105,7 @@ export class RadioAudio {
     soften.Q.value = 0.5;
     const out = c.createGain();
     out.gain.value = RADIO_OUTPUT;
+    this.out = out;
     sum.connect(this.hp).connect(this.lp).connect(this.amp).connect(this.shaper).connect(this.analyser);
     this.analyser.connect(soften).connect(out).connect(audio.radio);
 
@@ -138,15 +139,21 @@ export class RadioAudio {
     this.bank.forEach((b, i) => b.gain.gain.setTargetAtTime(row && row[i] ? each : 0, t, 0.01));
   }
 
+  /** listener's distance from the console in metres: the speaker fades as you walk away */
+  distance = 0.7;
+  private out?: GainNode;
+
   update(audible: boolean) {
     if (!this.ready) return;
+    const near = Math.max(0, this.distance - 1.4); // full volume from the chair
+    this.out?.gain.setTargetAtTime(RADIO_OUTPUT / (1 + (near / 0.9) ** 2), audio.ctx!.currentTime, 0.15);
     const c = audio.ctx!;
     const t = c.currentTime;
     const r = this.radio;
     const on = r.switches.power && audible;
     const k = 0.04;
-    this.noiseGain.gain.setTargetAtTime(on ? r.noiseLevel * 0.55 : 0, t, k);
-    this.crackleGain.gain.setTargetAtTime(on ? 0.25 + r.noiseLevel * 0.3 : 0, t, k);
+    this.noiseGain.gain.setTargetAtTime(on ? r.noiseLevel * 0.3 : 0, t, k);
+    this.crackleGain.gain.setTargetAtTime(on ? 0.14 + r.noiseLevel * 0.17 : 0, t, k);
     const img = r.imageRow;
     this.sigGain.gain.setTargetAtTime(on && !img ? r.sigLevel * 0.4 : 0, t, 0.006);
     this.drawImage(img, on ? r.sigLevel : 0, t);

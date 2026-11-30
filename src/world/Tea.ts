@@ -86,8 +86,12 @@ export class Tea {
       const g = new THREE.BufferGeometry();
       for (const [name, attr] of Object.entries(geo.attributes)) g.setAttribute(name, attr);
       g.setIndex(ids);
-      g.computeBoundingBox();
-      g.computeBoundingSphere();
+      // bounds from this half's own triangles (three would measure the whole shared buffer)
+      const box = new THREE.Box3();
+      const p = new THREE.Vector3();
+      for (const i of ids) box.expandByPoint(p.fromBufferAttribute(pos, i));
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       return g;
     };
 
@@ -113,14 +117,28 @@ export class Tea {
     this.mugBase.set(cx, mugBox.min.y, cz).applyMatrix4(toLocal);
     this.mugTop = mugBox.max.y - mugBox.min.y;
 
-    // spout tip: the kettle vertex furthest out sideways, below the handle
-    const kc = kettleBox.getCenter(new THREE.Vector3());
+    // spout tip: the body's axis comes from its round base (the handle would skew a bounding box);
+    // the spout is what sticks out furthest from that axis between base and lid, and its
+    // opening is the highest point right there
+    const kH = kettleBox.max.y - kettleBox.min.y;
+    const kc = new THREE.Vector3();
+    let nb = 0;
+    for (const i of kettleIdx) {
+      world(i, a);
+      if (a.y < kettleBox.min.y + kH * 0.25) { kc.x += a.x; kc.z += a.z; nb++; }
+    }
+    kc.x /= nb || 1; kc.z /= nb || 1;
     let best = -1;
     for (const i of kettleIdx) {
       world(i, a);
-      if (a.y > kettleBox.min.y + (kettleBox.max.y - kettleBox.min.y) * 0.62) continue;
+      if (a.y < kettleBox.min.y + kH * 0.15 || a.y > kettleBox.min.y + kH * 0.7) continue;
       const d = Math.hypot(a.x - kc.x, a.z - kc.z);
       if (d > best) { best = d; this.tipRest.copy(a); }
+    }
+    const far = this.tipRest.clone();
+    for (const i of kettleIdx) {
+      world(i, a);
+      if (Math.hypot(a.x - far.x, a.z - far.z) < 0.015 && a.y > this.tipRest.y) this.tipRest.copy(a);
     }
     const spoutDir = new THREE.Vector2(this.tipRest.x - kc.x, this.tipRest.z - kc.z).normalize();
     const toMug = new THREE.Vector2(cx - kc.x, cz - kc.z).normalize();

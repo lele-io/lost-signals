@@ -99,6 +99,7 @@ let dragging = false;
 let consoleUi: Console3D | null = null;
 let session: Session | null = null;
 let tea: Tea | null = null;
+const consolePos = new THREE.Vector3(0, -100, 0);
 const roofAccess = new RoofAccess(player, camera, world, ui, () => session?.data, () => session?.save());
 
 const overlayOpen = () => paused || book.isOpen || title.isOpen || roofAccess.notebookOpen || (session?.overlayOpen ?? false);
@@ -367,6 +368,7 @@ function tick(dt: number, t: number) {
     roofAccess.update(dt);
   }
   else rig.update(dt);
+  if (consoleUi) consoleUi.sound.distance = camera.position.distanceTo(consolePos);
   consoleUi?.update(dt, t, mode !== 'title', mode === 'walking' || rig.name === 'desk' || rig.name === 'notebook');
   session?.update(dt, t);
   if (tea) {
@@ -455,6 +457,7 @@ world.ready
     world.moonLight.shadow.needsUpdate = true;
     consoleUi = new Console3D(world.stationModel, interaction);
     consoleUi.attach(model);
+    new THREE.Box3().setFromObject(model).getCenter(consolePos);
     // Settings → Radio console swaps the model in place; the receiver state carries over
     settings.subscribe(async (s) => {
       const want: ConsoleVariant = s.console === 'b' ? 'b' : 'a';
