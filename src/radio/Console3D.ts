@@ -73,6 +73,11 @@ export class Console3D {
     });
   }
 
+  /** A named part of the bound console model (e.g. `Switch_1`, `Dial_Frequency`). */
+  part(name: string) {
+    return this.o.get(name);
+  }
+
   /** Bind a (toon-prepared) console model; the previous one is detached. */
   attach(model: THREE.Object3D) {
     if (this.model && this.model !== model) this.model.removeFromParent();

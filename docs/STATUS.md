@@ -70,8 +70,38 @@ Static light shadow maps are reused and the CRTs skip canvas uploads when out of
 view. The Draco/WebP station is about 5.7 MB. Desktop hardware performance and
 the 45–60 minute daily playtime target still need a playtest on the target setup.
 
+## Owner feedback pass (2026-11-29, evening)
+
+- **Tutorial** on the title screen. It runs on a fresh, unsaved log (slot 0;
+  `saves.write` ignores slot 0). It has ten steps (`src/ui/Tutorial.ts`), and
+  each action step only advances when it's done, with no skip. The control a step
+  names pulses gold (`Interaction.spotlight`). A new real log also gets the gold
+  glow on PWR → BFO → dial until its first decode.
+- **Radio power starts off** (`radio.json`). Existing saves keep their stored switch.
+- **Drag to look** (seated): left-drag on empty space or right-drag anywhere.
+  The view holds where it's left and recentres on a new viewpoint. Mouse movement
+  alone no longer turns the view, and knob drags never reset it.
+- **Controls:** invisible hit boxes 30% plus about 6 mm larger. The glow is a
+  smoothed, screen-constant halo shell (wider on hover).
+- **Console B is back** (Settings → Radio console a/b, live swap). Re-rigged
+  headless with the current cut/cap/hull pipeline:
+  `blender -b --factory-startup --python tools/blender/rig_console_variants.py -- b`.
+  Its low-poly dial knob is replaced by a turned knob.
+- **Tea:** the kettle and mug are split at runtime (`src/world/Tea.ts`). Click
+  the kettle to pour (lift, turn, tilt, stream, rising tea, steam), then click
+  the mug for five sips.
+- **Desk star chart** opens the star map.
+- **Roof terrace** (`src/world/RoofTerrace.ts`): the cone roof around the deck
+  is now a plank terrace (r ≈ 3 m) on a boarded drum. Two gates through the deck
+  rail lead out to a bench, an antenna mast with a beacon, a weather station
+  (spinning cups), a deck chair, crates with a lantern, and string lights. The
+  player collides with the deck rail as wall segments (`Player.setWalls`).
+
 ## Known issues / rough edges
-- Console A part cuts are from an AI mesh: edges are slightly jagged up close.
+- Console A part cuts are from an AI mesh: edges are slightly jagged up close. Console B keeps the source's
+  painted pointer stub on the dial ring beside the added moving pointer.
+- The kettle/mug split is a geometric heuristic on the generated mesh; a few kettle-wall triangles near the mug
+  may ride with the mug.
 - The dish's facing is inferred from its geometry; slews correctly in tests but the mount
   only tilts a little (it's a single mesh).
 - Furniture collision uses a convex footprint per prop. An open-backed prop is

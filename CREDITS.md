@@ -35,6 +35,7 @@ re-materialed with the toon shader and (for the console) cut into moving parts i
 | Asset | Source image | Used as |
 |-------|--------------|---------|
 | Radio console | radio-console.png | `public/models/console-a.glb` |
+| Radio console B | (owner's Tripo generation, radio-console2.glb) | `public/models/console-b.glb` (big dial knob replaced by a turned knob) |
 | Oscilloscope | oscilloscope.png | station.glb `Scope_Unit` |
 | Desk lamp | (owner's Tripo generation) | station.glb `DeskLamp` |
 | Kettle and mug | kettle-mug.png | station.glb `KettleMug` |
@@ -44,7 +45,8 @@ re-materialed with the toon shader and (for the console) cut into moving parts i
 ## Made for this game
 
 Room shell, window, mullions, sill, roof, beams, ladder, shelves, corkboard, rug (and its plaid texture), stove flue,
-the console's meter face, needle and dial pointer:
+the console's meter face, needle and dial pointer, the rooftop terrace and its props (bench, antenna mast,
+weather station, deck chair, crates, lantern, string lights), the tea pour and steam:
 scripted in Blender (`tools/blender/`). Sky, stars, aurora, terrain, trees, lake, town lights and clouds are procedural.
 Star positions come from public astronomical catalogue values (RA/Dec/magnitude).
 

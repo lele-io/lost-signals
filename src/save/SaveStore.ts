@@ -99,6 +99,7 @@ export const saves = {
     }
   },
   write(data: SaveData): boolean {
+    if (data.slot < 1) return true; // slot 0 is the tutorial: never stored
     data.updatedAt = new Date().toISOString();
     try {
       localStorage.setItem(KEY(data.slot), JSON.stringify(data));

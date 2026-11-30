@@ -11,8 +11,9 @@ export interface Viewpoint {
 }
 
 /**
- * First-person rig: eased transitions between fixed viewpoints plus a small
- * mouse-driven free-look around the current one.
+ * First-person rig: eased transitions between fixed viewpoints plus a free-look
+ * around the current one. The look only moves while the player drags (see
+ * `dragLook`) and stays where it was left; it recentres on a new viewpoint.
  */
 export class CameraRig {
   private views = new Map<string, Viewpoint>();
@@ -30,11 +31,21 @@ export class CameraRig {
   zoom = 1;
   onArrive?: (name: string) => void;
 
-  constructor(readonly camera: THREE.PerspectiveCamera) {
-    window.addEventListener('mousemove', (e) => {
-      this.lookTarget.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
-    });
-    document.addEventListener('mouseleave', () => this.lookTarget.set(0, 0));
+  constructor(readonly camera: THREE.PerspectiveCamera) {}
+
+  /** Turn the view by a pointer drag in screen pixels (right = look right, down = look down). */
+  dragLook(dx: number, dy: number) {
+    const v = this.current;
+    if (!v || !this.enabled) return;
+    // one screen width of drag turns about 1.2 rad, whatever the viewpoint's range
+    const k = 1.2 / window.innerWidth;
+    this.lookTarget.x = THREE.MathUtils.clamp(this.lookTarget.x + (dx * k) / (v.yawRange ?? 0.14), -1, 1);
+    this.lookTarget.y = THREE.MathUtils.clamp(this.lookTarget.y + (dy * k) / (v.pitchRange ?? 0.09), -1, 1);
+  }
+
+  /** Recentre the free-look. */
+  resetLook() {
+    this.lookTarget.set(0, 0);
   }
 
   add(v: Viewpoint) {
@@ -68,6 +79,7 @@ export class CameraRig {
     this.from.pos.copy(this.camera.position);
     this.from.quat.copy(this.camera.quaternion);
     this.from.fov = this.camera.fov;
+    if (v !== this.current) this.lookTarget.set(0, 0);
     this.current = v;
     this.applyBase(v);
     this.t = 0;
@@ -83,8 +95,8 @@ export class CameraRig {
     const v = this.current;
     if (!v) return;
     // damped free-look
-    const k = 1 - Math.exp(-dt * 4);
-    this.look.lerp(this.enabled ? this.lookTarget : new THREE.Vector2(), k);
+    const k = 1 - Math.exp(-dt * 10);
+    this.look.lerp(this.lookTarget, k);
     this.tmpE.set(-this.look.y * (v.pitchRange ?? 0.09), -this.look.x * (v.yawRange ?? 0.14), 0);
     this.tmpQ.setFromEuler(this.tmpE);
     const targetQuat = this.baseQuat.clone().multiply(this.tmpQ);

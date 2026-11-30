@@ -350,3 +350,32 @@ kbd {
 .ls-constellation { max-width: 480px; }
 .ls-constellation ul { margin: 0 0 14px; padding-left: 20px; }
 .ls-constellation input { font: inherit; color: inherit; padding: 7px; margin: 0 8px 12px 0; background: #241a2a; border: 1px solid #a77853; }
+
+/* ---------- tutorial coach ---------- */
+.ls-tutor {
+  position: absolute; left: 16px; top: 64px; width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px 12px; border-radius: 10px; pointer-events: auto;
+  background: rgb(12 14 28 / 0.82); border: 1px solid rgb(250 199 117 / 0.45);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35); color: #eee5d2;
+  font: 0.86rem/1.5 var(--mono); transition: opacity 0.25s, border-color 0.25s;
+}
+.ls-tutor[hidden] { display: none; }
+.ls-tutor.is-dim { opacity: 0.55; }
+.ls-tutor.is-done { border-color: #5DCAA5; }
+.ls-tutor__count { font-size: 0.7rem; letter-spacing: 0.06em; color: var(--ink-dim); text-transform: uppercase; }
+.ls-tutor__title { margin: 4px 0 6px; font: italic 500 1.35rem/1.2 var(--serif); color: var(--amber-soft); }
+.ls-tutor__text { margin: 0 0 12px; }
+.ls-tutor__text b { color: #9fe3c6; font-weight: 600; }
+.ls-tutor__text kbd, .ls-tutor kbd { font: 0.75rem var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid rgb(255 255 255 / 0.3); }
+.ls-tutor__btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ls-tutor__btns button {
+  font: 500 0.8rem var(--mono); color: #e9e3d6; cursor: pointer; padding: 6px 12px; border-radius: 6px;
+  background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.18);
+}
+.ls-tutor__btns button:hover { border-color: rgb(250 199 117 / 0.6); }
+.ls-tutor__btns button.is-main { border-color: rgb(250 199 117 / 0.7); background: rgb(239 159 39 / 0.18); }
+.ls-tutor__btns button.is-quiet { background: transparent; color: var(--ink-dim); padding: 6px 8px; }
+.ls-tutor__wait { color: #5DCAA5; font-size: 0.75rem; margin-right: auto; animation: ls-tutor-pulse 1.6s ease-in-out infinite; }
+@keyframes ls-tutor-pulse { 50% { opacity: 0.45; } }
+body.is-looking, body.is-looking canvas { cursor: grabbing !important; }
+.ls-tutor__text b.gold { color: #ffc04a; }

@@ -15,6 +15,8 @@ no combat. Painterly anime-fantasy night look (toon shading, ink outlines, bloom
 - Milestones 1–10 are in Git history. Commit `876f107` added the daily schedule and
   story branches. The follow-up work covers milestones 11–13 plus the owner's room and
   Morse usability feedback. Read `docs/STATUS.md` for verification and open issues.
+- Title → **Tutorial** walks a new player through power, BFO, tuning, lock, reception and decoding (unsaved slot 0).
+  Drag (left on empty space / right anywhere) to look; the view holds. Settings → Radio console swaps A/B.
 - At the desk, **U** opens the workbench, **H** pins the Morse card, **C** looks at
   the corkboard, and **R** reopens a story exchange. The Morse tab in the notebook
   and the Morse/coordinate decoder can also pin the card.
@@ -59,7 +61,7 @@ plain TS/HTML/CSS UI, localStorage saves. No React.
   image rows), `RadioAudio` (procedural static + tone + spectrogram oscillator bank),
   `Console3D` (binds console-a.glb parts to the model; draws the oscilloscope and the
   TV scan strip + waterfall canvases), `crt.ts` (CRT shader), `consoleModels.ts`.
-- `src/ui/` — `Hud` (edge chips, prompts, toasts, Esc hint), `MainMenu` (title + 3 slots),
+- `src/ui/` — `Hud` (edge chips, prompts, toasts, Esc hint), `MainMenu` (title + 3 slots + tutorial), `Tutorial`,
   `NotebookReader` (flip-through pages + log), `Decoder` (green terminal), `StarMap`,
   `MorseCard` (physical and on-screen reference), `Workbench`,
   `settingsMenu` (pause menu: settings, controls list, save/export/import/quit).
@@ -70,14 +72,14 @@ plain TS/HTML/CSS UI, localStorage saves. No React.
   (walking, pointer lock, collisions), `Interaction` (hover rim glow, drag/click/wheel),
   `viewNav` (A/D between `desk` and `window`; notebook is reached by clicking it).
 - `src/world/` — `World` (sky, landscape, station), `Station` (loads station.glb, toon
-  materials + tints, outlines, lights, lanterns, star chart, corkboard), `sky/` (hero sky shader).
+  materials + tints, outlines, lights, lanterns, star chart, corkboard), `Tea` (kettle pour + mug sips), `RoofTerrace` (walkable outer roof), `sky/` (hero sky shader).
 - Data (edit these, not code, to add content): `src/data/signals.json`, `senders.json`,
   `notebook.json`, `radio.json`, `stars.json`, `corkboard.json`.
 
 ## Asset pipeline (Blender via BlenderMCP; `art/blender/station.blend` is gitignored)
 Run inside Blender with `runpy.run_path(<script>)["run"]()`:
-1. `tools/blender/rig_console_variants.py` — `art/generated/radio-console.glb` (Tripo) →
-   rigged `public/models/console-a.glb` (cut parts, pivots, colour-matched caps, uncut
+1. `tools/blender/rig_console_variants.py` — `art/generated/radio-console.glb` / `radio-console2.glb` (Tripo) →
+   rigged `public/models/console-a.glb` / `console-b.glb` (headless: `blender -b --factory-startup --python <script> -- b`) (cut parts, pivots, colour-matched caps, uncut
    outline hull `Console_Hull`). Part names are the contract with `Console3D`.
 2. `tools/blender/place_props.py` — on station.blend scene "Station": widens the desk,
    places generated/sourced props, screens (`Screen_Oscilloscope`, `Screen_Spectrum`),

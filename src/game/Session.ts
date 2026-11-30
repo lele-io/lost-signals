@@ -118,6 +118,9 @@ export class Session {
   }
 
   get isObserving() { return !!this.observation; }
+  get decoderOpen() { return this.decoder.isOpen; }
+  /** How much of a signal's message has been heard cleanly this session (0..1). */
+  reception(id: string) { return this.rx.get(id) ?? 0; }
   get observingSource() { return this.observation?.name; }
   get hasSkyEvent() { return !!this.skyKey; }
   get morsePinned() { return !!this.data.progress.flags['desk:morse']; }

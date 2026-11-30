@@ -1,7 +1,7 @@
 import { describeSave, saves, SLOT_COUNT, type SaveData } from '../save/SaveStore';
 
 /**
- * Title screen over the live sky: Continue / New game / Load / Settings.
+ * Title screen over the live sky: Continue / New game / Load / Tutorial / Settings.
  * Three save slots; starting a new game in a used slot asks before overwriting.
  */
 export class MainMenu {
@@ -9,6 +9,7 @@ export class MainMenu {
   private open = false;
   onStart?: (slot: number, isNew: boolean) => void;
   onSettings?: () => void;
+  onTutorial?: () => void;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -25,6 +26,12 @@ export class MainMenu {
     this.open = true;
     this.root.hidden = false;
     this.home();
+  }
+
+  /** Open straight on the new-game slot picker (end of the tutorial). */
+  showNewGame() {
+    this.show();
+    this.slots('new');
   }
 
   hide() {
@@ -49,12 +56,17 @@ export class MainMenu {
         ${lastSave ? `<button type="button" data-act="continue" class="ls-title__btn is-main">Continue<small>slot ${last} · ${describeSave(lastSave)}</small></button>` : ''}
         <button type="button" data-act="new" class="ls-title__btn ${lastSave ? '' : 'is-main'}">New game</button>
         <button type="button" data-act="load" class="ls-title__btn">Load game</button>
+        <button type="button" data-act="tutorial" class="ls-title__btn">Tutorial<small>learn to find and decode a signal · not saved</small></button>
         <button type="button" data-act="settings" class="ls-title__btn">Settings</button>
       </nav>`);
     this.wire({
       continue: () => last && this.start(last, false),
       new: () => this.slots('new'),
       load: () => this.slots('load'),
+      tutorial: () => {
+        this.hide();
+        this.onTutorial?.();
+      },
       settings: () => this.onSettings?.(),
     });
   }

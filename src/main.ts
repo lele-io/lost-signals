@@ -10,7 +10,9 @@ import { STATION_Y, World } from './world/World';
 import { settings } from './settings/settings';
 import { Interaction } from './core/Interaction';
 import { Console3D } from './radio/Console3D';
-import { loadConsole } from './radio/consoleModels';
+import { loadConsole, type ConsoleVariant } from './radio/consoleModels';
+import { Tea } from './world/Tea';
+import { Tutorial } from './ui/Tutorial';
 import { audio } from './audio/AudioEngine';
 import { StationAudio } from './audio/StationAudio';
 import { skyWatch, startSkyWatch } from './game/skyEvents';
@@ -84,6 +86,7 @@ book.onPinMorse = () => {
   book.close();
   sitDown();
 };
+const tutorial = new Tutorial(ui);
 const menu = new SettingsMenu(ui);
 const interaction = new Interaction(camera, canvas, ui);
 const stationAudio = new StationAudio();
@@ -95,6 +98,7 @@ let paused = false;
 let dragging = false;
 let consoleUi: Console3D | null = null;
 let session: Session | null = null;
+let tea: Tea | null = null;
 const roofAccess = new RoofAccess(player, camera, world, ui, () => session?.data, () => session?.save());
 
 const overlayOpen = () => paused || book.isOpen || title.isOpen || roofAccess.notebookOpen || (session?.overlayOpen ?? false);
@@ -119,9 +123,12 @@ if (ev === 'noaurora') world.sky.setAurora(0, 0.1);
 
 // ---------------------------------------------------------------- save slots
 
+/** slot 0 is the tutorial: a fresh log that is never written to storage */
 function startGame(slot: number, isNew: boolean) {
+  const practice = slot === 0;
   const data: SaveData = (!isNew && saves.read(slot)) || freshSave(slot);
   if (isNew) saves.write(data);
+  tutorial.stop();
   session?.dispose();
   session = new Session(data, {
     world, rig, hud, book, interaction, console: consoleUi!, ui,
@@ -131,14 +138,29 @@ function startGame(slot: number, isNew: boolean) {
   menu.inGame = true;
   hud.visible = true;
   sitDown(isNew ? 2.4 : 1.6);
+  if (practice) {
+    tutorial.start();
+    return;
+  }
   hud.toast(isNew ? `New log started in slot ${slot}` : `Slot ${slot} loaded`);
-  if (isNew) setTimeout(() => hud.toast('Turn on Morse Sound, then turn the big dial toward a bump on the right screen.', 7), 2600);
+  if (isNew) setTimeout(() => hud.toast('Follow the gold glow: flip PWR on, then Morse Sound (BFO), then turn the big dial toward a bump on the right screen.', 8), 2600);
 }
+
+function startTutorial() {
+  startGame(0, true);
+}
+
+tutorial.onTarget = (name) => interaction.spotlight(name ? consoleUi?.part(name) : null);
+tutorial.onFinish = (startNew) => {
+  quitToTitle();
+  if (startNew) title.showNewGame();
+};
 
 function quitToTitle() {
   session?.save();
   session?.dispose();
   session = null;
+  tutorial.stop();
   roofAccess.reset();
   player.exit();
   mode = 'title';
@@ -149,9 +171,11 @@ function quitToTitle() {
 }
 
 title.onStart = startGame;
+title.onTutorial = startTutorial;
 title.onSettings = () => menu.toggle(true);
 menu.onSave = () => {
-  if (session?.save()) hud.toast('Saved.');
+  if (session?.data.slot === 0) hud.toast('The tutorial is not saved.');
+  else if (session?.save()) hud.toast('Saved.');
 };
 menu.onExport = () => session && saves.exportFile(session.data);
 menu.onImport = async () => {
@@ -173,6 +197,7 @@ function sitDown(seconds = 1.2) {
   player.exit();
   mode = 'seated';
   rig.zoom = 1;
+  rig.resetLook();
   rig.go('desk', seconds, true);
 }
 
@@ -238,6 +263,33 @@ function openBook(tab?: string) {
 book.onPage = (p) => {
   if (session) session.data.notebookPage = p;
 };
+
+// drag to look (seated): left-drag on empty space, or right-drag anywhere; the view stays put
+let lookDrag = false;
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'seated' || overlayOpen() || rig.transitioning) return;
+  if (e.button === 2 || (e.button === 0 && !interaction.busy && !interaction.overControl)) {
+    lookDrag = true;
+    try {
+      canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* synthetic or already-released pointer: window pointerup still ends the drag */
+    }
+    document.body.classList.add('is-looking');
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!lookDrag) return;
+  rig.dragLook(e.movementX, e.movementY);
+  if (Math.abs(e.movementX) + Math.abs(e.movementY) > 0) tutorial.noteLook();
+});
+const endLook = () => {
+  lookDrag = false;
+  document.body.classList.remove('is-looking');
+};
+window.addEventListener('pointerup', endLook);
+window.addEventListener('blur', endLook);
 
 // scroll: knobs take it when hovered, otherwise it zooms the view
 canvas.addEventListener(
@@ -307,6 +359,7 @@ let simT = 0;
 
 function tick(dt: number, t: number) {
   world.update(dt, t);
+  roofAccess.terrace?.update(dt, consoleUi?.radio.weatherNoise ?? 0.4);
   player.controlsEnabled = !overlayOpen();
   if (roofAccess.climbing) roofAccess.update(dt);
   else if (mode === 'walking') {
@@ -316,6 +369,20 @@ function tick(dt: number, t: number) {
   else rig.update(dt);
   consoleUi?.update(dt, t, mode !== 'title', mode === 'walking' || rig.name === 'desk' || rig.name === 'notebook');
   session?.update(dt, t);
+  if (tea) {
+    tea.update(dt);
+    if (tea.busy) world.stationModel.lamp.shadow.needsUpdate = true;
+  }
+  if (consoleUi) {
+    tutorial.update({ radio: consoleUi.radio, session, atDesk: mode === 'seated' && rig.name === 'desk' && !overlayOpen() });
+    // a fresh log (outside the tutorial) gets the same gold glow on the first few controls
+    if (!tutorial.active) {
+      const r = consoleUi.radio;
+      const fresh = !!session && session.data.slot > 0 && !session.data.log.length;
+      const part = !fresh ? null : !r.switches.power ? 'Switch_1' : !r.switches.bfo ? 'Switch_2' : r.strength < 0.4 && !r.locked ? 'Dial_Frequency' : null;
+      interaction.spotlight(part ? consoleUi.part(part) : null);
+    }
+  }
 }
 
 const loop = new Loop();
@@ -361,7 +428,7 @@ if (debug) {
   };
   Object.assign(window, {
     __ls: { world, rig, camera, renderer, THREE, bench, step, settings, audio, player, roofAccess, hud, title, book, menu,
-      get session() { return session; }, startGame, standUp, sitDown, get mode() { return mode; } },
+      get session() { return session; }, get tea() { return tea; }, tutorial, consoleUi: () => consoleUi, startGame, startTutorial, standUp, sitDown, get mode() { return mode; } },
   });
 }
 
@@ -374,18 +441,37 @@ world.ready
         position: vp.position.clone().add(offset),
         target: vp.target.clone().add(offset),
         fov: FOV[vp.name] ?? 55,
-        yawRange: vp.name === 'window' ? 0.3 : vp.name === 'desk' ? 0.34 : 0.2,
-        pitchRange: vp.name === 'window' ? 0.2 : vp.name === 'desk' ? 0.3 : 0.16,
+        yawRange: vp.name === 'window' ? 0.75 : vp.name === 'desk' ? 0.8 : 0.5,
+        pitchRange: vp.name === 'window' ? 0.4 : vp.name === 'desk' ? 0.5 : 0.35,
       });
     }
     rig.jump('window');
     bootProgress('Warming the receiver…', 76);
-    const model = await loadConsole(world.stationModel, (progress) => bootProgress('Warming the receiver…', 76 + progress * 20));
+    let variant: ConsoleVariant = settings.get().console === 'b' ? 'b' : 'a';
+    const model = await loadConsole(world.stationModel, variant, (progress) => bootProgress('Warming the receiver…', 76 + progress * 20))
+      .catch(() => loadConsole(world.stationModel, (variant = 'a')));
     world.stationModel.root.add(model);
     world.stationModel.lamp.shadow.needsUpdate = true;
     world.moonLight.shadow.needsUpdate = true;
     consoleUi = new Console3D(world.stationModel, interaction);
     consoleUi.attach(model);
+    // Settings → Radio console swaps the model in place; the receiver state carries over
+    settings.subscribe(async (s) => {
+      const want: ConsoleVariant = s.console === 'b' ? 'b' : 'a';
+      if (want === variant || !consoleUi) return;
+      variant = want;
+      try {
+        const next = await loadConsole(world.stationModel, want);
+        if (variant !== want) return;
+        world.stationModel.root.add(next);
+        consoleUi.attach(next);
+        world.stationModel.lamp.shadow.needsUpdate = true;
+        world.moonLight.shadow.needsUpdate = true;
+        tutorial.refreshTarget();
+      } catch {
+        hud.toast('That console could not be loaded.');
+      }
+    });
 
     // walking: round room + furniture footprints
     const solids = ['Desk', 'Bed', 'Stove', 'Bookshelf', 'Ladder', 'Chair']
@@ -408,17 +494,24 @@ world.ready
       });
       interaction.add(consoleUi.extraControls[consoleUi.extraControls.length - 1]);
     }
-    const kettle = world.stationModel.objects.get('KettleMug');
-    if (kettle) {
-      interaction.add({
-        object: kettle,
-        kind: 'button',
-        hint: () => 'KETTLE · make tea',
-        onClick: () => {
-          stationAudio.kettle(kettle.getWorldPosition(new THREE.Vector3()));
-          hud.toast('Tea for the next watch.', 2.5);
-        },
-      });
+    const kettle = world.stationModel.objects.get('KettleMug') as THREE.Mesh | undefined;
+    if (kettle?.isMesh) {
+      tea = new Tea(world.stationModel, kettle, camera, (text) => hud.toast(text, 3), (at) => stationAudio.kettle(at));
+      consoleUi.extraControls.push(tea.kettleItem, tea.mugItem);
+      interaction.add(tea.kettleItem);
+      interaction.add(tea.mugItem);
+    }
+    // the printed star chart on the desk opens the working star map
+    const chart = world.stationModel.objects.get('Desk_StarChart');
+    if (chart) {
+      const chartItem = {
+        object: chart,
+        kind: 'button' as const,
+        hint: () => 'STAR CHART · open the star map (M)',
+        onClick: () => session?.openStarMap(),
+      };
+      consoleUi.extraControls.push(chartItem);
+      interaction.add(chartItem);
     }
 
     bindViewKeys(rig, () => overlayOpen() || mode !== 'seated');

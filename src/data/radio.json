@@ -15,8 +15,8 @@
     {
       "id": "power",
       "label": "PWR",
-      "hint": "Radio power",
-      "default": true
+      "hint": "Radio power (PWR) · flip it on to start listening",
+      "default": false
     },
     {
       "id": "bfo",

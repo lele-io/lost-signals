@@ -296,6 +296,21 @@ export class Station {
     }
   }
 
+  /** A toon material on the station's light ramp, for props built in code. */
+  toon(color: THREE.ColorRepresentation, extra: THREE.MeshToonMaterialParameters = {}): THREE.MeshToonMaterial {
+    return new THREE.MeshToonMaterial({ color, gradientMap: this.ramp, ...extra });
+  }
+
+  /** Give a mesh built or split at runtime the same ink outline as the room's props. */
+  outline(mesh: THREE.Mesh, fine = true) {
+    mesh.children.filter((c) => c.name.endsWith('_outline')).forEach((c) => c.removeFromParent());
+    const hull = new THREE.Mesh(fine ? hullGeometry(mesh.geometry) : mesh.geometry, fine ? this.outlineFineMat : this.outlineMat);
+    hull.name = `${mesh.name}_outline`;
+    hull.raycast = () => {};
+    mesh.add(hull);
+    return hull;
+  }
+
   private toonFrom(src: THREE.MeshStandardMaterial): THREE.MeshToonMaterial {
     const tint = TINTS[src.name.replace(/\.\d+$/, '')] ?? {};
     const color = new THREE.Color(tint.color ?? src.color ?? '#ffffff');

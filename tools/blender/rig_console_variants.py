@@ -1,7 +1,11 @@
 """
 Lost Signals - turn the two AI-generated radio consoles into game-ready, rigged GLBs.
 
-    import runpy; runpy.run_path(r"C:\\games\\lost-signals\\tools\\blender\\rig_console_variants.py")["run"]()
+    import runpy; runpy.run_path(r"C:\\games\\lost-signals\\tools\\blender\\rig_console_variants.py")["run"](keys=("a", "b"))
+
+or headless, one variant per run (the preview folder is optional):
+
+    blender -b --factory-startup --python tools/blender/rig_console_variants.py -- b art/previews
 
 For each variant (A = art/generated/radio-console.glb, Tripo H2.5;
 B = art/generated/radio-console2.glb) this:
@@ -45,7 +49,30 @@ VARIANTS = {
         switch_w=50,
         key=dict(x0=915, x1=1295, y0=805, y1=928, ymax=1.985, pivot_px=(985, 880)),
     ),
+    "b": dict(
+        src="radio-console2.glb", decimate=None, tex_max=1024,
+        body_faces=42000, hull_faces=12000,
+        meter=(232, 462, 556, 588),
+        dial=(805, 625, 62), dial_ring=150,          # no modelled pointer: add_pointer() lays one on
+        turned=("Dial_Frequency",),                  # the source's dial knob is too low-poly to cut cleanly
+        knobs={"Knob_FineTune": (240, 720, 58), "Knob_Gain": (460, 720, 58)},
+        lamp=(1058, 428, 26),
+        sliders={"Slider_Filter1": (1097, 1058, 1117, 608, 652, 500, 805),
+                 "Slider_Filter2": (1158, 1138, 1182, 608, 652, 500, 805)},
+        switches=[(237, 855, 935), (352, 855, 935), (440, 855, 935), (522, 855, 935), (645, 860, 930)],
+        switch_w=46,
+        key=dict(x0=1002, x1=1232, y0=812, y1=912, ymax=2.0, pivot_px=(1000, 868)),
+    ),
 }
+
+
+def use_scene(sc):
+    """Make sc the active scene (a headless `blender -b` run has no window)."""
+    win = bpy.context.window or (bpy.context.window_manager.windows[0] if bpy.context.window_manager.windows else None)
+    if win:
+        win.scene = sc
+        return sc
+    return bpy.context.scene
 
 
 def px(x, y):
@@ -57,7 +84,8 @@ def px(x, y):
 def import_variant(key, cfg):
     name = f"Console_{key.upper()}"
     sc = bpy.data.scenes.get(name) or bpy.data.scenes.new(name)
-    bpy.context.window.scene = sc
+    sc = use_scene(sc)
+    sc.name = name
     for o in list(sc.objects):
         bpy.data.objects.remove(o)
     before = set(bpy.data.objects)
@@ -314,7 +342,10 @@ def rig(key, cfg, sc, ob):
             return False
 
         cap_rgb = ring_colour(ob, m, lambda l: r * 1.05 < math.hypot(l.x, l.y) < r * 1.5)
+        knob_rgb = ring_colour(ob, m, lambda l: math.hypot(l.x, l.y) < r * 0.7 and l.z > hmin)
         o, k = cut(ob, name, sel, m, coll)
+        if name in cfg.get("turned", ()):
+            turned_knob(o, r, knob_rgb)
         if cap:
             flat(name + "_Cap", coll, mat(f"M_Cap_{name}", cap_rgb), m, r * 1.02, 0, depth=hmin * 0.5, disc=True)
         out[name] = k
@@ -332,6 +363,28 @@ def rig(key, cfg, sc, ob):
         disc_part(name, cx, cy, r)
     rest(key, cfg, sc, ob, coll, back, out, disc_part)
     return out
+
+
+def turned_knob(o, r, rgb):
+    """Replace a cut that came out faceted (low-poly source) with a clean turned knob of the same size."""
+    h = max((v.co.z for v in o.data.vertices), default=0.012)
+    h = max(h, 0.008)
+    bm = bmesh.new()
+    res = bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=r * 0.97, radius2=r * 0.93, depth=h * 0.85)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, h * 0.425)), verts=res["verts"])
+    # rounded top: a smaller second step
+    top = bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=r * 0.9, radius2=r * 0.78, depth=h * 0.2)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, h * 0.95)), verts=top["verts"])
+    old = o.data
+    me = bpy.data.meshes.new(o.name)
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = abs(poly.normal.z) < 0.5
+    rgb = tuple(min(1.0, c * 1.25) for c in rgb)
+    me.materials.append(mat(f"M_Turned_{o.name}", rgb))
+    o.data = me
+    bpy.data.meshes.remove(old)
 
 
 def add_pointer(cfg, coll, dm, dr):
@@ -465,7 +518,7 @@ def quiet(fn):
 
 
 def export(key, sc):
-    bpy.context.window.scene = sc
+    use_scene(sc)
     for o in sc.objects:
         o.select_set(o.type in ("MESH", "EMPTY"))
     path = os.path.join(ROOT, "public", "models", f"console-{key}.glb")
@@ -556,3 +609,9 @@ def run(keys=("a",), do_export=True, preview_dir=None):
         for o in sc.objects:
             o.name = f"{o.name}~{key.upper()}"
     return res
+
+
+if __name__ == "__main__":
+    import sys
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    print(run(keys=tuple(argv[:1] or ["a"]), preview_dir=argv[1] if len(argv) > 1 else None))

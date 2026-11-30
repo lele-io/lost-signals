@@ -65,6 +65,7 @@ export class SettingsMenu {
           ${toggle('bloom', 'Bloom', s.bloom)}
           ${toggle('filmGrain', 'Film grain', s.filmGrain)}
           ${segmented('textSize', 'Text size', ['small', 'normal', 'large'], s.textSize)}
+          ${segmented('console', 'Radio console', ['a', 'b'], s.console)}
         </section>
 
         <section class="ls-pause__group">
@@ -78,8 +79,9 @@ export class SettingsMenu {
           <h3>Controls</h3>
           <dl class="ls-keys">
             <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>look out the window and back</dd>
+            <dt>drag empty space</dt><dd>look around (the view stays where you leave it) · right-drag works anywhere</dd>
             <dt>click &amp; drag</dt><dd>turn knobs (drag around them), move sliders</dd>
-            <dt>click</dt><dd>flip switches · open the notebook</dd>
+            <dt>click</dt><dd>flip switches · open the notebook · star chart · kettle and mug</dd>
             <dt>scroll</dt><dd>zoom (over a knob: turn it)</dd>
             <dt><kbd>Space</kbd></dt><dd>hold the morse key</dd>
             <dt><kbd>S</kbd> / <kbd>E</kbd></dt><dd>stand up · <kbd>E</kbd> sit back down</dd>

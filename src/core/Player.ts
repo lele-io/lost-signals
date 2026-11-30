@@ -72,6 +72,7 @@ export class Player {
   scopeEye: THREE.Vector3 | null = null;
   private keys = new Set<string>();
   private obstacles: Box2[] = [];
+  private walls: [THREE.Vector2, THREE.Vector2][] = [];
   private center = new THREE.Vector3();
   private roomRadius = 2.4;
   private eye = 1.62;
@@ -110,6 +111,12 @@ export class Player {
     this.roomRadius = radius;
     this.radius = bodyRadius;
     this.obstacles = solids.map((object) => footprint(object, floorY)).filter((box) => box !== undefined);
+    this.walls = [];
+  }
+
+  /** Thin walls (x/z segments) to collide with, e.g. a railing with gaps. Cleared by setRoom. */
+  setWalls(walls: [THREE.Vector2, THREE.Vector2][]) {
+    this.walls = walls;
   }
 
   /** Stand up at `at` (floor point, world) looking toward `lookAt`, easing from the current camera. */
@@ -199,6 +206,11 @@ export class Player {
     if (Math.hypot(ox, oz) > this.roomRadius - r) return false;
     for (const b of this.obstacles) {
       if (overlaps(b, nx, nz, r)) return false;
+    }
+    for (const [a, b] of this.walls) {
+      const dx = b.x - a.x, dz = b.y - a.y;
+      const t = THREE.MathUtils.clamp(((nx - a.x) * dx + (nz - a.y) * dz) / (dx * dx + dz * dz), 0, 1);
+      if ((nx - a.x - t * dx) ** 2 + (nz - a.y - t * dz) ** 2 < (r * 0.8) ** 2) return false;
     }
     this.pos.x = nx;
     this.pos.z = nz;

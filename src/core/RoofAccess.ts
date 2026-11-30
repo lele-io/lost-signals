@@ -5,6 +5,7 @@ import type { SaveData } from '../save/SaveStore';
 import { STORY } from '../game/signals';
 import { eqFromWorld, localSiderealTime, raDecToEq } from '../world/sky/astro';
 import stars from '../data/stars.json';
+import { RoofTerrace, TERRACE_RADIUS } from '../world/RoofTerrace';
 
 const CONSTELLATION = 'constellation:';
 
@@ -15,6 +16,7 @@ export class RoofAccess {
   private roof: THREE.Object3D[] = [];
   private ladder?: THREE.Object3D;
   private telescope?: THREE.Object3D;
+  terrace?: RoofTerrace;
   private deck = new THREE.Vector3();
   private roomFloor = 0;
   private draft: { name: string; ra: number; dec: number }[] = [];
@@ -74,7 +76,10 @@ export class RoofAccess {
     // The visible hatch opening also blocks walking into the shaft.
     const opening = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.2, 0.82));
     opening.position.set(this.deck.x, this.deck.y + 0.08, this.deck.z + 1.03);
-    this.roof = [opening, objects.get('Dish'), this.telescope].filter((item) => item !== undefined);
+    this.terrace = new RoofTerrace(this.world.stationModel, this.deck.clone().setY(0), this.deck.y);
+    this.world.scene.add(this.terrace.group);
+    this.roof = [opening, objects.get('Dish'), this.telescope, objects.get('Roof_Hatch'), ...this.terrace.solids]
+      .filter((item) => item !== undefined);
   }
 
   get climbing() { return !!this.climb; }
@@ -141,8 +146,10 @@ export class RoofAccess {
       if (climb.time === 1) {
         this.climb = null;
         this.onRoof = climb.up;
-        if (climb.up) this.player.setRoom(this.deck, this.deck.y, 1.50, this.roof, 0.16);
-        else this.walkInside();
+        if (climb.up) {
+          this.player.setRoom(this.deck, this.deck.y, TERRACE_RADIUS - 0.14, this.roof, 0.16);
+          this.player.setWalls(this.terrace?.walls ?? []);
+        } else this.walkInside();
         const stop = climb.route[climb.route.length - 1];
         this.player.enter(stop, stop.clone().add(new THREE.Vector3(0, 0, -1)));
       }
