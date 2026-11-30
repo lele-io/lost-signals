@@ -48,8 +48,6 @@ export class RadioState {
 
   signals: SignalDef[] = [];
   weatherNoise = 0;
-  /** a tuning control is in the player's hand: the dial's pull toward a carrier waits */
-  tuningHeld = false;
 
   // outputs (updated by step)
   strength = 0;          // meter needle 0..1
@@ -86,19 +84,6 @@ export class RadioState {
   }
 
   /** Rotate the big dial by radians (one turn = mhzPerTurn). */
-  /**
-   * Dial drag: speed-sensitive, so a quick sweep crosses the band and a slow turn
-   * creeps along (about 1 kHz per degree) to settle on a signal.
-   */
-  dragDial(rad: number) {
-    // per pointer event: a slow turn (~0.05 rad) moves ~2 kHz, a flick (0.3+ rad) the full rate
-    let accel = Math.min(1, Math.max(0.015, (Math.abs(rad) / 0.3) ** 1.5));
-    // sticky near a carrier, so a turn slows down as it arrives instead of skipping past
-    const near = this.nearest && this.offsetKhz < 40;
-    if (near) accel *= 0.35;
-    this.turnDial(rad * accel);
-  }
-
   turnDial(rad: number) {
     const mhz = (rad / (Math.PI * 2)) * this.band.mhzPerTurn;
     this.coarse = Math.min(this.band.max, Math.max(this.band.min, this.coarse + mhz));
@@ -135,13 +120,6 @@ export class RadioState {
         bestOff = off;
         best = s;
       }
-    }
-    // tuning assist: like a set drifting into a strong station, a dial left within a few
-    // bandwidths of a carrier eases onto it, so the player needn't hit it to the pixel
-    if (best && bestOff > 0.05 && bestOff < Math.max(best.bandwidthKhz * 3, 30) && (!this.tuningHeld || bestOff < best.bandwidthKhz)) {
-      const pull = (best.freq - this.freq) * Math.min(1, dt * (this.tuningHeld ? 0.8 : 2.2));
-      this.coarse = Math.min(this.band.max, Math.max(this.band.min, this.coarse + pull));
-      bestOff = Math.abs(this.freq - best.freq) * 1000;
     }
     this.nearest = best;
     this.offsetKhz = bestOff;

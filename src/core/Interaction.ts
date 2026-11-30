@@ -15,8 +15,6 @@ export interface Interactable {
   onWheel?: (delta: number) => void;
   onClick?: () => void;
   onPress?: (down: boolean) => void;
-  /** grab area relative to the control's own size (default 1.3); the big dial uses its whole scale ring */
-  hitScale?: number;
 }
 
 /**
@@ -139,7 +137,7 @@ export class Interaction {
     const world = new THREE.Vector3();
     host.getWorldScale(world);
     // grow by 30% plus about 6 mm (in world units) on every side
-    const pad = (axis: 'x' | 'y' | 'z') => size[axis] * (item.hitScale ?? 1.3) + (0.012 / Math.max(Math.abs(world[axis]), 1e-4));
+    const pad = (axis: 'x' | 'y' | 'z') => size[axis] * 1.3 + (0.012 / Math.max(Math.abs(world[axis]), 1e-4));
     const proxy = new THREE.Mesh(new THREE.BoxGeometry(pad('x'), pad('y'), pad('z')), Interaction.proxyMat);
     box.getCenter(proxy.position);
     proxy.userData.interactionRim = true;
