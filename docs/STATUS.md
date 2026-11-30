@@ -83,8 +83,12 @@ the 45–60 minute daily playtime target still need a playtest on the target set
 - **Audio:** the radio static mix is about 45% quieter. The radio fades with distance from the console
   (full volume from the chair, faint on the roof). There's a Wind slider in Settings (0.5 = standard;
   the roof wind is softer than before).
-- **Tuning:** dial drags are speed-sensitive (a slow turn moves about 1 kHz per degree). A dial left
-  within 3 bandwidths of a carrier eases onto it unless the dial or fine knob is held (`RadioState.tuningHeld`).
+- **Tuning:** the big dial's grab area covers its whole scale ring (`Interactable.hitScale` 2.6). Drags
+  are speed-sensitive: about 2 kHz per pointer event when slow, the full 4 MHz/turn on a flick, and 0.35×
+  within 40 kHz of a carrier. A dial within max(3 bandwidths, 30 kHz) of a carrier eases onto it,
+  gently while held and fully on release (`RadioState.tuningHeld`).
+- **Glow:** screen-space `OutlineEffect`s (renderer.ts): faint idle, teal hover, pulsing gold guide.
+  This replaces the normal-pushed shells, which went jagged on the AI meshes. About 4 ms/frame total on the test machine.
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
   Drag and press controls (knobs, sliders, Morse key) still act on press.
 - **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols

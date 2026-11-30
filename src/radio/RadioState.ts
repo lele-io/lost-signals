@@ -91,7 +91,11 @@ export class RadioState {
    * creeps along (about 1 kHz per degree) to settle on a signal.
    */
   dragDial(rad: number) {
-    const accel = Math.min(1, Math.max(0.1, Math.abs(rad) / 0.06));
+    // per pointer event: a slow turn (~0.05 rad) moves ~2 kHz, a flick (0.3+ rad) the full rate
+    let accel = Math.min(1, Math.max(0.015, (Math.abs(rad) / 0.3) ** 1.5));
+    // sticky near a carrier, so a turn slows down as it arrives instead of skipping past
+    const near = this.nearest && this.offsetKhz < 40;
+    if (near) accel *= 0.35;
     this.turnDial(rad * accel);
   }
 
@@ -134,8 +138,8 @@ export class RadioState {
     }
     // tuning assist: like a set drifting into a strong station, a dial left within a few
     // bandwidths of a carrier eases onto it, so the player needn't hit it to the pixel
-    if (best && !this.tuningHeld && bestOff > 0.05 && bestOff < best.bandwidthKhz * 3) {
-      const pull = (best.freq - this.freq) * Math.min(1, dt * 1.6);
+    if (best && bestOff > 0.05 && bestOff < Math.max(best.bandwidthKhz * 3, 30) && (!this.tuningHeld || bestOff < best.bandwidthKhz)) {
+      const pull = (best.freq - this.freq) * Math.min(1, dt * (this.tuningHeld ? 0.8 : 2.2));
       this.coarse = Math.min(this.band.max, Math.max(this.band.min, this.coarse + pull));
       bestOff = Math.abs(this.freq - best.freq) * 1000;
     }

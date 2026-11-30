@@ -4,7 +4,9 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
+  KernelSize,
   NoiseEffect,
+  OutlineEffect,
   RenderPass,
   ToneMappingEffect,
   ToneMappingMode,
@@ -25,6 +27,8 @@ export class Renderer {
   private bloomPass: EffectPass;
   private finishPass: EffectPass;
   private camera: THREE.Camera;
+  /** interactable glow: faint on every control, bright on the hovered one, gold on the guide's target */
+  readonly outlines: { idle: OutlineEffect; hover: OutlineEffect; spot: OutlineEffect };
 
   constructor(canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THREE.Camera) {
     this.camera = camera;
@@ -50,6 +54,27 @@ export class Renderer {
       multisampling: q.msaa,
     });
     this.composer.addPass(new RenderPass(scene, camera));
+
+    // Screen-space outline glow: smooth whatever the mesh (AI-generated parts have ragged
+    // normals, which made shell-based glows jagged). x-ray keeps recessed knobs fully ringed.
+    const outline = (color: string, strength: number, kernel: KernelSize, pulse = 0, xRay = true) =>
+      new OutlineEffect(scene, camera, {
+        blendFunction: BlendFunction.SCREEN,
+        edgeStrength: strength,
+        pulseSpeed: pulse,
+        visibleEdgeColor: new THREE.Color(color).getHex(),
+        hiddenEdgeColor: xRay ? new THREE.Color(color).getHex() : 0x000000,
+        blur: true,
+        kernelSize: kernel,
+        xRay,
+        resolutionScale: 0.75,
+      });
+    this.outlines = {
+      idle: outline('#8fd4b4', 0.9, KernelSize.VERY_SMALL, 0, false),
+      hover: outline('#5DCAA5', 9, KernelSize.LARGE),
+      spot: outline('#ffb52e', 22, KernelSize.VERY_LARGE, 0.3),
+    };
+    this.composer.addPass(new EffectPass(camera, this.outlines.idle, this.outlines.hover, this.outlines.spot));
 
     this.bloom = new BloomEffect({
       mipmapBlur: true,

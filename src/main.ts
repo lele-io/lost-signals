@@ -89,6 +89,11 @@ book.onPinMorse = () => {
 const tutorial = new Tutorial(ui);
 const menu = new SettingsMenu(ui);
 const interaction = new Interaction(camera, canvas, ui);
+interaction.setOutlines({
+  idle: renderer.outlines.idle.selection,
+  hover: renderer.outlines.hover.selection,
+  spot: renderer.outlines.spot.selection,
+});
 const stationAudio = new StationAudio();
 
 /** title = main menu over the sky; seated = at the desk viewpoints; walking = standing in the room */
