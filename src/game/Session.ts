@@ -8,7 +8,7 @@ import type { Console3D } from '../radio/Console3D';
 import type { SignalDef, SwitchId } from '../radio/RadioState';
 import { saves, type LogEntry, type SaveData } from '../save/SaveStore';
 import { STORY, live, type LiveSignal, type StoryDef } from './signals';
-import { keyElements, norm } from './morse';
+import { norm } from './morse';
 import { Decoder, type DecoderState } from '../ui/Decoder';
 import { StarMap, type MapSource } from '../ui/StarMap';
 import { azAltToWorld, eqFromWorld, localSiderealTime, raDecToEq } from '../world/sky/astro';
@@ -720,11 +720,12 @@ export class Session {
         this.rx.set(sig.def.id, np);
         if (np >= 1 && p < 1) this.deps.hud.toast('Full message received. Read it with Enter.', 3);
       }
-      if (r.clarity > radioConfig.lock.clarity * 0.45 && (sig.def.kind === 'morse' || sig.def.kind === 'coords')) {
+      if (r.clarity > radioConfig.lock.clarity * 0.45 && sig.def.kind !== 'image') {
         let h = this.heard.get(sig.def.id);
         const x = ((r.time % sig.keying.period) + sig.keying.period) % sig.keying.period;
         if (!h) {
-          h = { set: new Set(), last: x, els: keyElements(sig.keying) };
+          // one entry per key-down, in send order (for morse these line up with keyElements)
+          h = { set: new Set(), last: x, els: sig.keying.marks.map(([, end]) => ({ end })) };
           this.heard.set(sig.def.id, h);
         }
         const from = h.last;

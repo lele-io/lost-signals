@@ -103,7 +103,8 @@ the 45–60 minute daily playtime target still need a playtest on the target set
   times (6 signals × 3 offsets × 5 bad starts).
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
   Drag and press controls (knobs, sliders, Morse key) still act on press.
-- **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols
+- **Live tape:** while locked, the decoder writes each dot and dash as it's sent (morse/coords), each pulse
+  (pattern counts as dots, binary as 1/0), and each cipher character once its three bursts are heard. Unheard symbols
   show as faint underscores until the next pass. A decode toasts "Logged in notebook!".
 - **Radio power starts off** (`radio.json`). Existing saves keep their stored switch.
 - **Drag to look** (seated): left-drag on empty space or right-drag anywhere (grab-style: drag right to look left).

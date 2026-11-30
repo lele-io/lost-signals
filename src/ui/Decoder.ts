@@ -122,6 +122,11 @@ export class Decoder {
         <div class="dim ls-term__live">${heard.size ? 'Receiving… keep the dial still. Gaps fill in on the next pass.' : 'Listening… the dots and dashes appear here as they are sent.'}</div>`;
       return;
     }
+    if (!full && (d.kind === 'pattern' || d.kind === 'cipher')) {
+      rx.innerHTML = `<div class="ls-term__ct">${this.liveTape(d)}</div>
+        <div class="dim ls-term__live">${this.st.heard?.size ? 'Receiving… keep the dial still. Gaps fill in on the next pass.' : 'Listening… the message appears here as it is sent.'}</div>`;
+      return;
+    }
     if (!full) {
       rx.innerHTML = `<span class="dim">Listening… leave the dial where it is while the full message comes in.</span>`;
       return;
@@ -144,6 +149,35 @@ export class Decoder {
     } else {
       rx.innerHTML = `<span class="dim">This message draws a picture. Close this panel and watch the bottom half of the right screen.</span>`;
     }
+  }
+
+  /** Pattern pulses or cipher characters revealed as their key-downs are heard (see Session.heard). */
+  private liveTape(d: LiveSignal['def']) {
+    const heard = this.st!.heard ?? new Set<number>();
+    const miss = '<i class="ls-term__miss">_</i>';
+    if (d.kind === 'cipher') {
+      // cipher bursts: three per character, in order
+      return [...this.sig!.received].map((ch, i) => {
+        if (ch === ' ') return ' ';
+        return heard.has(i * 3) && heard.has(i * 3 + 1) && heard.has(i * 3 + 2) ? ch : miss;
+      }).join('');
+    }
+    const p = d.pattern!;
+    let m = 0;
+    if (p.mode === 'sequence') {
+      // pulse counts: one dot per pulse, groups apart
+      return (p.groups ?? []).map((n) => {
+        let out = '';
+        for (let i = 0; i < n; i++, m++) out += heard.has(m) ? '•' : miss;
+        return `<span class="ls-term__group">${out}</span>`;
+      }).join('&nbsp;&nbsp;&nbsp;');
+    }
+    // binary: long pulse = 1, short = 0
+    return this.sig!.received.split(/\s+/).filter(Boolean).map((g) => {
+      let out = '';
+      for (const b of g) out += heard.has(m++) ? b : miss;
+      return out;
+    }).join('&nbsp;&nbsp;');
   }
 
   private render() {
