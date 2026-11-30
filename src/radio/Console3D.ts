@@ -132,13 +132,15 @@ export class Console3D {
     add('Dial_Frequency', {
       kind: 'knob',
       hint: () => `Find a signal · ${r.freq.toFixed(3)} MHz · drag around the dial or scroll`,
-      onDrag: (dx, dy, x, y) => this.detent(() => r.turnDial(this.sweep('Dial_Frequency', dx, dy, x, y))),
+      onDrag: (dx, dy, x, y) => this.detent(() => r.dragDial(this.sweep('Dial_Frequency', dx, dy, x, y))),
+      onPress: (down) => (r.tuningHeld = down),
       onWheel: (d) => this.detent(() => r.turnDial(-d * 0.04)),
     });
     add('Knob_FineTune', {
       kind: 'knob',
       hint: () => `Fine adjustment · nudge the dial to make the signal clearer`,
       onDrag: (dx, dy, x, y) => r.turnFine(this.sweep('Knob_FineTune', dx, dy, x, y)),
+      onPress: (down) => (r.tuningHeld = down),
       onWheel: (d) => r.turnFine(-d * 0.15),
     });
     add('Knob_Gain', {

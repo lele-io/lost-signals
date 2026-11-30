@@ -115,9 +115,9 @@ export class Interaction {
     return this.enabled && !!this.pick();
   }
 
-  /** True while a control is being dragged or held. */
+  /** True while a control is being dragged or held, or a click is waiting for release. */
   get busy() {
-    return !!this.active;
+    return !!this.active || !!this.clickArmed;
   }
 
   /** Keep one control lit as if hovered (the tutorial points at things this way). */
@@ -234,6 +234,12 @@ export class Interaction {
     const it = this.pick();
     if (!it) return;
     this.last = { x: e.clientX, y: e.clientY };
+    // one-click controls act on release, over the same control (press, slide off, let go = cancel)
+    if (it.onClick && !it.onDrag && !it.onPress) {
+      this.clickArmed = it;
+      this.showHint(it);
+      return;
+    }
     if (it.onClick) it.onClick();
     if (it.onPress) it.onPress(true);
     if (it.onDrag || it.onPress) {
@@ -244,7 +250,15 @@ export class Interaction {
     this.showHint(it);
   }
 
+  private clickArmed: Interactable | null = null;
+
   private up() {
+    const armed = this.clickArmed;
+    this.clickArmed = null;
+    if (armed && this.enabled && this.pick() === armed) {
+      armed.onClick?.();
+      this.showHint(armed);
+    }
     if (!this.active) return;
     this.active.onPress?.(false);
     this.active = null;

@@ -53,6 +53,16 @@ export function keying(text: string, wpm: number): Keying {
   return { marks, period: t + 14 * u, letters };
 }
 
+/** Every dot and dash in send order: which letter (index into `letters`), which symbol, and when it ends. */
+export function keyElements(k: Keying): { letter: number; sym: number; end: number }[] {
+  const out: { letter: number; sym: number; end: number }[] = [];
+  let m = 0;
+  k.letters.forEach((l, li) => {
+    for (let si = 0; si < l.code.length && m < k.marks.length; si++, m++) out.push({ letter: li, sym: si, end: k.marks[m][1] });
+  });
+  return out;
+}
+
 /** 0/1 key state at time t (looping). */
 export function keyAt(k: Keying, t: number): number {
   const x = ((t % k.period) + k.period) % k.period;

@@ -8,7 +8,7 @@ import type { Console3D } from '../radio/Console3D';
 import type { SignalDef, SwitchId } from '../radio/RadioState';
 import { saves, type LogEntry, type SaveData } from '../save/SaveStore';
 import { STORY, live, type LiveSignal, type StoryDef } from './signals';
-import { norm } from './morse';
+import { keyElements, norm } from './morse';
 import { Decoder, type DecoderState } from '../ui/Decoder';
 import { StarMap, type MapSource } from '../ui/StarMap';
 import { azAltToWorld, eqFromWorld, localSiderealTime, raDecToEq } from '../world/sky/astro';
@@ -45,6 +45,8 @@ const DISH_BOOST = 1.25;
 export class Session {
   private lives = new Map<string, LiveSignal>();
   private rx = new Map<string, number>(); // reception progress per signal (this session)
+  /** live morse tape: dots/dashes heard per signal, and the loop phase last checked */
+  private heard = new Map<string, { set: Set<number>; last: number; els: { end: number }[] }>();
   private decoder: Decoder;
   private map: StarMap;
   private workbench: Workbench;
@@ -401,6 +403,7 @@ export class Session {
     }
     this.save();
     const who = (senders.senders as Record<string, { name: string }>)[d.sender]?.name ?? d.sender;
+    this.deps.hud.toast('Logged in notebook!', 3.5);
     this.deps.hud.toast(`Decoded · ${who} · +${d.reward} part${d.reward > 1 ? 's' : ''}`, 4);
     setTimeout(() => this.deps.hud.toast(d.story, 6), 1200);
     if (d.kind === 'coords') setTimeout(() => this.deps.hud.toast('New coordinates in the log. Press M to plot them.', 5), 3000);
@@ -683,8 +686,25 @@ export class Session {
         this.rx.set(sig.def.id, np);
         if (np >= 1 && p < 1) this.deps.hud.toast('Full message received. Read it with Enter.', 3);
       }
+      if (r.clarity > 0.5 && (sig.def.kind === 'morse' || sig.def.kind === 'coords')) {
+        let h = this.heard.get(sig.def.id);
+        const x = ((r.time % sig.keying.period) + sig.keying.period) % sig.keying.period;
+        if (!h) {
+          h = { set: new Set(), last: x, els: keyElements(sig.keying) };
+          this.heard.set(sig.def.id, h);
+        }
+        const from = h.last;
+        h.els.forEach((e, i) => {
+          if (from <= x ? e.end > from && e.end <= x : e.end > from || e.end <= x) h!.set.add(i);
+        });
+        h.last = x;
+      } else {
+        const h = this.heard.get(sig.def.id);
+        if (h) h.last = ((r.time % sig.keying.period) + sig.keying.period) % sig.keying.period;
+      }
       if (this.decoderState && this.activeDecoderId === sig.def.id && !this.decoderState.complete) {
         this.decoderState.progress = this.rx.get(sig.def.id) ?? 0;
+        this.decoderState.heard = this.heard.get(sig.def.id)?.set;
       }
     }
     this.decoder.tick();

@@ -1,4 +1,4 @@
-import { MORSE, norm, pretty } from '../game/morse';
+import { keyElements, MORSE, norm, pretty } from '../game/morse';
 import { bookLetters, keywordDecode, readBookCode, shift, type LiveSignal } from '../game/signals';
 import { almanac } from '../game/workbench';
 import { morseTable } from './MorseCard';
@@ -16,6 +16,8 @@ export interface DecoderState {
   postscript?: string;
   decoderLevel?: number;
   morsePinned?: boolean;
+  /** indices (see keyElements) of the dots and dashes heard so far, for the live tape */
+  heard?: Set<number>;
 }
 
 /**
@@ -92,7 +94,8 @@ export class Decoder {
     const bar = this.root.querySelector<HTMLElement>('.ls-term__bar i');
     const body = this.root.querySelector<HTMLElement>('.ls-term__rx');
     if (bar) bar.style.width = `${Math.round(this.st.progress * 100)}%`;
-    if (body && body.dataset.full !== String(this.st.progress >= 1)) this.renderRx();
+    const heard = String(this.st.heard?.size ?? 0);
+    if (body && (body.dataset.full !== String(this.st.progress >= 1) || body.dataset.heard !== heard)) this.renderRx();
   }
 
   private renderRx() {
@@ -100,7 +103,25 @@ export class Decoder {
     if (!rx || !this.sig || !this.st) return;
     const full = this.st.progress >= 1;
     rx.dataset.full = String(full);
+    rx.dataset.heard = String(this.st.heard?.size ?? 0);
     const d = this.sig.def;
+    if (!full && (d.kind === 'morse' || d.kind === 'coords')) {
+      // live tape: each dot and dash appears as it is sent; letters fill in left to right
+      const k = this.sig.keying;
+      const heard = this.st.heard ?? new Set<number>();
+      const shown = k.letters.map((l) => [...l.code].map(() => false));
+      keyElements(k).forEach((e, i) => {
+        if (heard.has(i)) shown[e.letter][e.sym] = true;
+      });
+      const cells = k.letters.map((l, li) =>
+        l.code
+          ? `<span class="ls-term__sym${shown[li].every(Boolean) ? '' : ' is-partial'}">${[...l.code].map((c, si) => (shown[li][si] ? pretty(c) : '<i class="ls-term__miss">_</i>')).join('')}</span>`
+          : '</span><span class="ls-term__gap">/</span><span class="ls-term__word">',
+      );
+      rx.innerHTML = `<span class="ls-term__word">${cells.join('')}</span>
+        <div class="dim ls-term__live">${heard.size ? 'Receiving… keep the dial still. Gaps fill in on the next pass.' : 'Listening… the dots and dashes appear here as they are sent.'}</div>`;
+      return;
+    }
     if (!full) {
       rx.innerHTML = `<span class="dim">Listening… leave the dial where it is while the full message comes in.</span>`;
       return;

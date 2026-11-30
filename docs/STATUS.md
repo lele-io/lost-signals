@@ -83,6 +83,12 @@ the 45–60 minute daily playtime target still need a playtest on the target set
 - **Audio:** the radio static mix is about 45% quieter. The radio fades with distance from the console
   (full volume from the chair, faint on the roof). There's a Wind slider in Settings (0.5 = standard;
   the roof wind is softer than before).
+- **Tuning:** dial drags are speed-sensitive (a slow turn moves about 1 kHz per degree). A dial left
+  within 3 bandwidths of a carrier eases onto it unless the dial or fine knob is held (`RadioState.tuningHeld`).
+- **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
+  Drag and press controls (knobs, sliders, Morse key) still act on press.
+- **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols
+  show as faint underscores until the next pass. A decode toasts "Logged in notebook!".
 - **Radio power starts off** (`radio.json`). Existing saves keep their stored switch.
 - **Drag to look** (seated): left-drag on empty space or right-drag anywhere (grab-style: drag right to look left).
   The view holds where it's left and recentres on a new viewpoint. Mouse movement

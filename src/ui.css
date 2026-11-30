@@ -388,3 +388,7 @@ body.is-looking, body.is-looking canvas { cursor: grabbing !important; }
 .ls-tutor__meter i.on { background: #5DCAA5; }
 .ls-tutor__meter i.need { outline: 1px solid #ffc04a; outline-offset: 1px; }
 .ls-tutor__tip { color: #ffc04a; }
+
+.ls-term__sym.is-partial { white-space: pre; opacity: 0.75; }
+.ls-term__live { margin-top: 10px; }
+.ls-term__miss { font-style: normal; opacity: 0.25; }
