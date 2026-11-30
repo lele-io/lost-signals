@@ -88,6 +88,10 @@ the 45–60 minute daily playtime target still need a playtest on the target set
 - **Glow:** the original pushed-shell halo (teal hover, faint idle, gold fill for the guide). Its normals are
   blended toward the control's bounding-ellipsoid direction (flat sheets excluded), so it stays round
   instead of breaking into shards on the AI meshes (`shellGeometry` in Interaction.ts).
+- **Lock advice:** when the dial sits on a signal that won't lock, the desk prompt names the one thing to
+  change: BFO, Noise Filter on, narrow or widen the sliders, or more Boost (`Session.lockAdvice`). Enter
+  without a lock toasts the same advice. Faded carriers (urgent late in its window) need FLT narrowed
+  around the tone plus some Boost; before this, nothing told the player.
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
   Drag and press controls (knobs, sliders, Morse key) still act on press.
 - **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols

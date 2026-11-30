@@ -105,6 +105,9 @@ export class Session {
       if (target) {
         e.preventDefault();
         this.openDecoder(target);
+      } else {
+        const why = this.lockAdvice();
+        this.deps.hud.toast(why ? `No lock yet. ${why}` : 'No lock yet. Tune onto a signal until the red lamp glows steadily.', 4);
       }
     };
     window.addEventListener('keydown', this.onKey);
@@ -654,8 +657,33 @@ export class Session {
 
   // ------------------------------------------------------------ per frame
 
+  /**
+   * When the dial sits on a signal that won't lock, the one thing to change (plain
+   * words, HTML-free). Faded signals, like an urgent carrier late in its window, need the
+   * Noise Filter narrowed around the beeps; nothing in the room said so before.
+   */
+  lockAdvice(): string | null {
+    const r = this.deps.console.radio;
+    const s = r.nearest;
+    if (!r.switches.power) return 'The radio is off: flip PWR.';
+    if (!s || r.locked || r.offsetKhz > s.bandwidthKhz * 0.8) return null;
+    const keyed = s.kind !== 'carrier' && s.kind !== 'image';
+    if (keyed && !r.switches.bfo) return 'Turn on Morse Sound (BFO) to hear it.';
+    const lock = radioConfig.lock;
+    if (r.clarity < lock.clarity) {
+      if (!r.switches.filter) return 'Too much static: switch on the Noise Filter (FLT), then slide both sliders in around the beeps.';
+      const inBand = r.tone > r.lowCutHz && r.tone < r.highCutHz;
+      if (!inBand) return 'The filter is cutting the beeps out: slide the sliders apart a little.';
+      return 'Still too much static: slide both filter sliders closer together around the beeps.';
+    }
+    if (r.strength < lock.strength) return 'Too faint: turn Boost (Gain) up a little.';
+    return 'Hold still a moment…';
+  }
+
   prompt(): string | null {
     const r = this.deps.console.radio;
+    const advice = this.lockAdvice();
+    if (advice && r.nearest && r.switches.power) return `${advice} · <kbd>S</kbd> stand up`;
     if (r.locked && this.lives.has(r.locked.id)) {
       const e = this.data.log.find((l) => l.id === r.locked!.id);
       if (!e?.complete) return '<kbd>Enter</kbd> read the message · <kbd>S</kbd> stand up';
