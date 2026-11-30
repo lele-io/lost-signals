@@ -87,6 +87,8 @@ the 45–60 minute daily playtime target still need a playtest on the target set
   are speed-sensitive: about 2 kHz per pointer event when slow, the full 4 MHz/turn on a flick, and 0.35×
   within 40 kHz of a carrier. A dial within max(3 bandwidths, 30 kHz) of a carrier eases onto it,
   gently while held and fully on release (`RadioState.tuningHeld`).
+- **Wider signals:** `radio.json` `band.signalWidth` (5) multiplies every carrier's bandwidth on the
+  receiver. The first signal is 20 kHz wide, and the dial locks after being let go up to 60 kHz away.
 - **Glow:** screen-space `OutlineEffect`s (renderer.ts): faint idle, teal hover, pulsing gold guide.
   This replaces the normal-pushed shells, which went jagged on the AI meshes. About 4 ms/frame total on the test machine.
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.

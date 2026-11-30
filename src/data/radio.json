@@ -4,7 +4,8 @@
     "min": 2.0,
     "max": 30.0,
     "mhzPerTurn": 4.0,
-    "fineRangeKhz": 60
+    "fineRangeKhz": 60,
+    "signalWidth": 5
   },
   "lock": {
     "strength": 0.55,

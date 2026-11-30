@@ -319,7 +319,7 @@ export class Session {
       const l = this.lives.get(d.id) ?? live(d);
       next.set(d.id, l);
       const signal = old.get(d.id) ?? {
-        id: d.id, freq: d.freq, bandwidthKhz: d.bandwidthKhz, kind: d.kind, toneHz: d.toneHz,
+        id: d.id, freq: d.freq, bandwidthKhz: d.bandwidthKhz * (radioConfig.band.signalWidth ?? 1), kind: d.kind, toneHz: d.toneHz,
         envelope: l.envelope, rows: l.rows, rowSeconds: l.rowSeconds, period: l.keying.period,
         strength: d.strength,
       };
