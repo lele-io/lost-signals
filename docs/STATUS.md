@@ -88,6 +88,11 @@ the 45–60 minute daily playtime target still need a playtest on the target set
 - **Glow:** the original pushed-shell halo (teal hover, faint idle, gold fill for the guide). Its normals are
   blended toward the control's bounding-ellipsoid direction (flat sheets excluded), so it stays round
   instead of breaking into shards on the AI meshes (`shellGeometry` in Interaction.ts).
+- **Easier lock:** thresholds are strength 0.4 and clarity 0.4 for 1 s (`radio.json` `lock`). Once locked, it holds
+  down to half those values within 1.5 bandwidths and fades over ~3 s, so it no longer drops a second after
+  "Press Enter". Boost only overloads past 88%. FLT on cuts static 30% by itself. Narrower sliders cut more,
+  and the beeps only fade when the band misses them by more than 150 Hz. Reception and the live tape follow
+  the hold threshold.
 - **Lock advice:** when the dial sits on a signal that won't lock, the desk prompt names the one thing to
   change: BFO, Noise Filter on, narrow or widen the sliders, or more Boost (`Session.lockAdvice`). Enter
   without a lock toasts the same advice. Faded carriers (urgent late in its window) need FLT narrowed

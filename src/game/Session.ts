@@ -671,6 +671,7 @@ export class Session {
     if (keyed && !r.switches.bfo) return 'Turn on Morse Sound (BFO) to hear it.';
     const lock = radioConfig.lock;
     if (r.clarity < lock.clarity) {
+      if (r.gain > 0.88) return 'Boost is turned up so far it adds static: turn Boost (Gain) down a little.';
       if (!r.switches.filter) return 'Too much static: switch on the Noise Filter (FLT), then slide both sliders in around the beeps.';
       const inBand = r.tone > r.lowCutHz && r.tone < r.highCutHz;
       if (!inBand) return 'The filter is cutting the beeps out: slide the sliders apart a little.';
@@ -709,12 +710,12 @@ export class Session {
     if (r.locked && this.lives.has(r.locked.id)) {
       const sig = this.lives.get(r.locked.id)!;
       const p = this.rx.get(sig.def.id) ?? 0;
-      if (p < 1 && r.clarity > 0.5) {
+      if (p < 1 && r.clarity > radioConfig.lock.clarity * 0.45) {
         const np = Math.min(1, p + dt / sig.keying.period);
         this.rx.set(sig.def.id, np);
         if (np >= 1 && p < 1) this.deps.hud.toast('Full message received. Read it with Enter.', 3);
       }
-      if (r.clarity > 0.5 && (sig.def.kind === 'morse' || sig.def.kind === 'coords')) {
+      if (r.clarity > radioConfig.lock.clarity * 0.45 && (sig.def.kind === 'morse' || sig.def.kind === 'coords')) {
         let h = this.heard.get(sig.def.id);
         const x = ((r.time % sig.keying.period) + sig.keying.period) % sig.keying.period;
         if (!h) {

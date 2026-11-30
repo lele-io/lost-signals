@@ -8,9 +8,9 @@
     "signalWidth": 60
   },
   "lock": {
-    "strength": 0.55,
-    "clarity": 0.6,
-    "seconds": 1.2
+    "strength": 0.4,
+    "clarity": 0.4,
+    "seconds": 1.0
   },
   "switches": [
     {

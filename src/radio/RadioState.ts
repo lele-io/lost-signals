@@ -156,17 +156,19 @@ export class RadioState {
     let noise = 0.35 + this.weatherNoise * (0.8 + 0.2 * Math.sin(t * 1.1)) + 0.05 * Math.sin(t * 0.7);
     let sig = level;
     if (this.switches.filter) {
+      // forgiving filter: switching it on already helps, narrowing helps more, and the
+      // beeps only fade (not vanish) when the band misses them by a little
       const width = Math.max(60, this.highCutHz - this.lowCutHz);
-      noise *= Math.min(1, Math.max(0.07, width / 3200));
+      noise *= 0.7 * Math.min(1, Math.max(0.07, width / 2200));
       noise *= 1 - this.filterUpgrade * 0.19;
-      const inBand = this.tone > this.lowCutHz && this.tone < this.highCutHz;
-      if (!inBand) sig *= 0.08;
+      const miss = Math.max(0, this.lowCutHz - this.tone, this.tone - this.highCutHz);
+      sig *= miss <= 150 ? 1 : Math.max(0.2, 1 - (miss - 150) / 500);
     }
     const agcGain = this.switches.agc ? 0.55 + 0.6 * (1 - Math.min(1, sig + noise)) : 1;
     const g = (0.35 + this.gain * 1.3) * agcGain;
-    // overload: past ~75 % gain the static blooms
-    const overload = smooth(0.75, 1.0, this.gain) * (this.switches.agc ? 0.3 : 1);
-    noise *= 1 + overload * 1.5;
+    // overload: only the last stretch of Boost makes the static bloom
+    const overload = smooth(0.88, 1.0, this.gain) * (this.switches.agc ? 0.3 : 1);
+    noise *= 1 + overload * 1.0;
     this.noiseLevel = noise;
 
     const snr = sig / (noise + 0.02);
@@ -177,7 +179,12 @@ export class RadioState {
 
     // lock-on
     const cfg = radioCfg.lock;
-    const ok = best && this.strength > cfg.strength && this.clarity > cfg.clarity;
+    // hysteresis: catching a signal needs the full thresholds; keeping it only needs
+    // about half, so the lamp doesn't flicker off a second after "Press Enter"
+    const holding = !!best && this.locked === best;
+    const ok = !!best && (holding
+      ? this.strength > cfg.strength * 0.5 && this.clarity > cfg.clarity * 0.45 && bestOff < best.bandwidthKhz * 1.5
+      : this.strength > cfg.strength && this.clarity > cfg.clarity);
     if (ok) {
       this.lockProgress = Math.min(1, this.lockProgress + dt / cfg.seconds);
       if (this.lockProgress >= 1 && this.locked !== best) {
@@ -186,7 +193,8 @@ export class RadioState {
         this.listeners.forEach((f) => f({ type: 'lock', signal: best! }));
       }
     } else {
-      this.lockProgress = Math.max(0, this.lockProgress - dt / (cfg.seconds * 0.6));
+      // a held lock fades slowly (about 3 s), so a brief dip in the static doesn't drop it
+      this.lockProgress = Math.max(0, this.lockProgress - dt / (holding ? 3 : cfg.seconds * 0.6));
       if (this.locked && this.lockProgress <= 0) this.unlock();
     }
   }
