@@ -672,10 +672,15 @@ export class Session {
     const lock = radioConfig.lock;
     if (r.clarity < lock.clarity) {
       if (r.gain > 0.88) return 'Boost is turned up so far it adds static: turn Boost (Gain) down a little.';
-      if (!r.switches.filter) return 'Too much static: switch on the Noise Filter (FLT), then slide both sliders in around the beeps.';
-      const inBand = r.tone > r.lowCutHz && r.tone < r.highCutHz;
-      if (!inBand) return 'The filter is cutting the beeps out: slide the sliders apart a little.';
-      return 'Still too much static: slide both filter sliders closer together around the beeps.';
+      if (!r.switches.filter) return 'Too much static: switch on the Noise Filter (FLT).';
+      const tone = Math.round(r.tone), lo = Math.round(r.lowCutHz), hi = Math.round(r.highCutHz);
+      const band = `(beeps at ${tone} Hz, filter lets through ${lo}–${hi} Hz)`;
+      // name the one slider to move and which way, so the advice can't flip back and forth
+      if (tone < lo + 60) return `The left slider is cutting off the beeps: slide it down a little ${band}.`;
+      if (tone > hi - 60) return `The right slider is cutting off the beeps: slide it up a little ${band}.`;
+      if (tone - lo > 250) return `Still static: slide the left slider up, toward the beeps ${band}.`;
+      if (hi - tone > 250) return `Still static: slide the right slider down, toward the beeps ${band}.`;
+      return 'The filter is set. Turn Fine tune slowly toward the middle of the signal.';
     }
     if (r.strength < lock.strength) return 'Too faint: turn Boost (Gain) up a little.';
     return 'Hold still a moment…';

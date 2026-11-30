@@ -97,6 +97,10 @@ the 45–60 minute daily playtime target still need a playtest on the target set
   change: BFO, Noise Filter on, narrow or widen the sliders, or more Boost (`Session.lockAdvice`). Enter
   without a lock toasts the same advice. Faded carriers (urgent late in its window) need FLT narrowed
   around the tone plus some Boost; before this, nothing told the player.
+- **Beep pitch vs filter:** the beat note slides at most ±250 Hz across a signal's width (it was 140 Hz per kHz,
+  which with wide signals pushed the beeps outside any slider setting). Filter advice names one slider and
+  a direction, and shows the beep pitch and passband. A scripted follow-the-advice run locked 90 of 90
+  times (6 signals × 3 offsets × 5 bad starts).
 - **Clicks:** one-click controls act on release over the same control. Sliding off before release cancels.
   Drag and press controls (knobs, sliders, Morse key) still act on press.
 - **Live Morse tape:** while locked, the decoder writes each dot and dash as it's sent. Unheard symbols

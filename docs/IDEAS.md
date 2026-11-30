@@ -18,3 +18,17 @@ Ideas from the project owner that are wanted but **not to be built until asked**
 - The current roof visits come from the dish sequence and the star-map eyepiece.
   The requested addition is free access by ladder and time to stargaze without
   selecting a signal or a confirmed source first.
+
+## Story cutscenes (requested 2026-11-30)
+
+> "make cutscene at the beginning of a save and tutorial with an option to skip it after you've
+> already gone thru the cutscene one time. the cutscene will be like the origin of how you got here
+> and what you are doing like objective of the game and what to do. add occasional other cutscenes
+> after certain events like"
+
+- An opening cutscene at the start of every new save and of the tutorial. It covers how the operator
+  came to this station and the objective: what you're listening for and what to do.
+- Skippable only after the player has watched it once. That needs a "seen intro" flag, kept across
+  saves (settings or a separate key), not per slot.
+- Occasional cutscenes after certain story events. The owner's message stopped mid-sentence
+  ("after certain events like"); ask which events before building.

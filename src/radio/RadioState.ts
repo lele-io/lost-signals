@@ -131,9 +131,12 @@ export class RadioState {
       const env = best.envelope ? best.envelope(t) : 1;
       this.key = env;
       level = best.strength * tuning * (1 - (best.decay ?? 0) * 0.85);
-      // beat note slides with the tuning offset; BFO makes it audible
+      // beat note slides with the tuning offset (BFO makes it audible). The slide is scaled to
+      // the signal's width: at most ±250 Hz anywhere inside it, so the filter sliders can
+      // always reach the beeps however wide signals are made in radio.json
       const signedOff = (this.freq - best.freq) * 1000;
-      this.tone = Math.min(2600, Math.max(90, best.toneHz + signedOff * 140));
+      const slide = Math.max(-1.5, Math.min(1.5, signedOff / bw)) * 250;
+      this.tone = Math.min(2600, Math.max(90, best.toneHz + slide));
       if (!this.switches.bfo && KEYED.has(best.kind)) {
         // without the BFO a CW carrier is only a dull thump in the static
         level *= 0.35;
